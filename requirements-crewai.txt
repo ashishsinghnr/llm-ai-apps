@@ -1,0 +1,15 @@
+# CrewAI sample track — dependencies
+# ===================================
+# Install into a DEDICATED venv (keep it separate from the LangChain track:
+# CrewAI pulls litellm/chromadb/lancedb, which conflict with langchain==1.2.x).
+#
+#   python3 -m venv venv-crewai
+#   source venv-crewai/bin/activate
+#   pip install -r requirements-crewai.txt
+#
+# Reuses the repo-root .env (NERD_COMPLETION_API_TOKEN, NERD_COMPLETION_BASE_URL).
+
+crewai==1.15.1
+crewai-tools==1.15.1
+python-dotenv==1.2.2
+pytest==9.1.1
