@@ -180,10 +180,12 @@ CrewAI routes LLM calls through LiteLLM. For an OpenAI-compatible proxy the
 model name MUST be prefixed `openai/`, the LLM kwarg is `base_url` (not
 api_base), and api_key is required even if the proxy is keyless.
 
-Switch provider by changing only the model name, e.g.
-    get_crew_llm("gpt-5")              # default
-    get_crew_llm("gemini-2.5-flash")   # any model the proxy serves
-The name is always sent `openai/`-prefixed to the proxy base_url.
+Switch model by changing the name; it is sent `openai/`-prefixed to the proxy:
+    get_crew_llm("gpt-5")   # default — served by the proxy via CrewAI's native
+                            # OpenAI path (verified in the Task-1 spike).
+Non-OpenAI providers (e.g. "gemini/...") route through LiteLLM and require
+`pip install litellm` plus proxy support; gpt-5 is the verified default and is
+what every example in this track uses.
 
 Task-1 spike findings baked in here:
   - gpt-5 only accepts its DEFAULT temperature (1); sending any explicit
@@ -249,13 +251,16 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 from config import get_crew_llm, get_crew_embedder
 
 
-def test_llm_model_is_openai_prefixed():
-    llm = get_crew_llm(model="gpt-5")
-    assert llm.model == "openai/gpt-5"
+def test_default_model_is_gpt5_via_proxy():
+    # CrewAI 1.15.1 stores the suffix in .model and the prefix in .provider.
+    llm = get_crew_llm()
+    assert llm.model == "gpt-5"
+    assert llm.provider == "openai"
 
 
-def test_llm_provider_switch_only_changes_name():
-    assert get_crew_llm(model="gemini-2.5-flash").model == "openai/gemini-2.5-flash"
+def test_gpt5_temperature_is_not_forwarded():
+    # gpt-5 rejects an explicit temperature; the guard must drop it (not pass 0.5).
+    assert getattr(get_crew_llm(temperature=0.5), "temperature", None) != 0.5
 
 
 def test_embedder_targets_proxy():
@@ -280,6 +285,7 @@ import math
 _SAFE_NAMES = {"sqrt": math.sqrt, "pow": pow, "abs": abs, "round": round}
 _ALLOWED_AST_NODES = (
     ast.Expression, ast.BinOp, ast.UnaryOp, ast.Constant, ast.Call, ast.Name,
+    ast.Load,  # Name nodes carry a Load context that ast.walk visits (py3.11)
     ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow, ast.Mod, ast.FloorDiv,
     ast.USub, ast.UAdd,
 )
