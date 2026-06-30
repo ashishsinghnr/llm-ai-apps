@@ -11,13 +11,15 @@
 ## Global Constraints
 
 - **Python:** `>=3.10,<3.14` (3.11.7 present). Dedicated `venv-crewai` — never install CrewAI into the existing LangChain `venv/` (litellm/chromadb/lancedb conflict with pinned `langchain==1.2.x`).
-- **LLM construction (verbatim pattern):** `LLM(model="openai/<name>", base_url=NERD_BASE_URL, api_key=NERD_API_TOKEN, temperature=...)`. Kwarg is **`base_url`** (never `api_base`); model **must** be prefixed `openai/`; `api_key` always required.
+- **LLM construction (verbatim pattern):** `LLM(model="openai/<name>", base_url=NERD_BASE_URL, api_key=NERD_API_TOKEN)`. Kwarg is **`base_url`** (never `api_base`); model **must** be prefixed `openai/`; `api_key` always required.
+- **Temperature (Task-1 spike finding):** the default proxy model `gpt-5` accepts **only its default temperature (1)** — sending any explicit `temperature` returns HTTP 400. So `get_crew_llm` must NOT forward `temperature` for gpt-5, and examples must not rely on a custom temperature with gpt-5.
+- **Tracing noise:** suppress CrewAI's informational tracing prompt by setting `CREWAI_TRACING_ENABLED=false` (done once in `config.py` via `os.environ.setdefault`).
 - **Provider:** single, switchable via `config.get_crew_llm(model=...)`. Default `gpt-5`. No OpenAI/Google twin files.
 - **Observability:** none. Use `verbose=True` console output only.
 - **Secrets:** read from the existing repo-root `.env` (`NERD_COMPLETION_API_TOKEN`, `NERD_COMPLETION_BASE_URL`). Never hard-code keys.
 - **Directory name:** `crewai_samples` (NOT `crewai`, which would shadow the installed package).
 - **Run location:** examples run from repo root as `python crewai_samples/NN_*.py`; knowledge/memory examples and the capstone run from their own directory (CrewAI resolves `./knowledge` and `./.crewai` relative to cwd).
-- **Embeddings:** route memory/knowledge through the proxy via `config.get_crew_embedder()`; exact key names confirmed in Task 1; documented `sentence-transformer` fallback if the proxy path fails.
+- **Embeddings (Task-1 spike finding):** route memory/knowledge through the proxy via `config.get_crew_embedder()`. The embedder config dict uses **`api_base`** (NOT `base_url` — `base_url` silently bypasses the proxy → 401). Proxy embeddings confirmed working; `sentence-transformer` fallback documented but not needed.
 - **No external API keys** beyond the proxy (no Serper/web-search tools).
 - **CrewAI v1.15.1 deprecations to avoid:** Agent `allow_code_execution`/`code_execution_mode`; Task `max_retries` (use `guardrail_max_retries`). Process has only `sequential`/`hierarchical`.
 
@@ -175,39 +177,57 @@ git commit -m "chore: pin CrewAI deps and record proxy/embedder spike findings"
 """CrewAI sample track — shared configuration (NERD_COMPLETION proxy).
 
 CrewAI routes LLM calls through LiteLLM. For an OpenAI-compatible proxy the
-model name MUST be prefixed `openai/`, the kwarg is `base_url` (not api_base),
-and api_key is required even if the proxy is keyless.
+model name MUST be prefixed `openai/`, the LLM kwarg is `base_url` (not
+api_base), and api_key is required even if the proxy is keyless.
 
 Switch provider by changing only the model name, e.g.
     get_crew_llm("gpt-5")              # default
     get_crew_llm("gemini-2.5-flash")   # any model the proxy serves
 The name is always sent `openai/`-prefixed to the proxy base_url.
+
+Task-1 spike findings baked in here:
+  - gpt-5 only accepts its DEFAULT temperature (1); sending any explicit
+    temperature → HTTP 400. So we forward `temperature` only for non-gpt-5
+    models (kept in the signature for call-site symmetry + future models).
+  - The embedder config dict uses `api_base` (NOT `base_url`; base_url
+    bypasses the proxy → 401).
 """
 import os
 from dotenv import load_dotenv
 
 load_dotenv()
+# Suppress CrewAI's informational tracing prompt across all examples.
+os.environ.setdefault("CREWAI_TRACING_ENABLED", "false")
 
 NERD_API_TOKEN = os.environ.get("NERD_COMPLETION_API_TOKEN")
 NERD_BASE_URL = os.environ.get("NERD_COMPLETION_BASE_URL")
 
 
-def get_crew_llm(model: str = "gpt-5", temperature: float = 0.7):
-    """Return a CrewAI LLM bound to the NERD_COMPLETION proxy."""
+def get_crew_llm(model: str = "gpt-5", temperature: float | None = None):
+    """Return a CrewAI LLM bound to the NERD_COMPLETION proxy.
+
+    `temperature` is forwarded only for models that accept it; gpt-5 (the
+    default proxy model) rejects any explicit temperature, so it is omitted
+    for gpt-5 regardless of the argument.
+    """
     from crewai import LLM
 
-    return LLM(
-        model=f"openai/{model}",
-        base_url=NERD_BASE_URL,
-        api_key=NERD_API_TOKEN,
-        temperature=temperature,
-    )
+    kwargs = {
+        "model": f"openai/{model}",
+        "base_url": NERD_BASE_URL,
+        "api_key": NERD_API_TOKEN,
+    }
+    if temperature is not None and not model.startswith("gpt-5"):
+        kwargs["temperature"] = temperature
+    return LLM(**kwargs)
 
 
 def get_crew_embedder() -> dict:
     """Embedder config for memory/knowledge, routed through the proxy.
 
-    If the proxy cannot serve embeddings, swap to the local fallback:
+    NOTE: the OpenAI embedder config key is `api_base` (NOT `base_url`);
+    `base_url` silently bypasses the proxy and 401s. If the proxy ever stops
+    serving embeddings, swap to the local fallback:
         {"provider": "sentence-transformer", "config": {"model": "all-MiniLM-L6-v2"}}
     """
     return {
@@ -215,7 +235,7 @@ def get_crew_embedder() -> dict:
         "config": {
             "model": "text-embedding-3-small",
             "api_key": NERD_API_TOKEN,
-            "base_url": NERD_BASE_URL,
+            "api_base": NERD_BASE_URL,
         },
     }
 ```
@@ -242,7 +262,7 @@ def test_embedder_targets_proxy():
     cfg = get_crew_embedder()
     assert cfg["provider"] == "openai"
     assert cfg["config"]["model"] == "text-embedding-3-small"
-    assert "base_url" in cfg["config"]
+    assert "api_base" in cfg["config"]  # api_base, not base_url (Task-1 spike)
 ```
 
 - [ ] **Step 3: Run config test (expect PASS — config already written)**
