@@ -5,6 +5,7 @@ import math
 _SAFE_NAMES = {"sqrt": math.sqrt, "pow": pow, "abs": abs, "round": round}
 _ALLOWED_AST_NODES = (
     ast.Expression, ast.BinOp, ast.UnaryOp, ast.Constant, ast.Call, ast.Name,
+    ast.Load,  # Name nodes carry a Load context that ast.walk visits (py3.11)
     ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow, ast.Mod, ast.FloorDiv,
     ast.USub, ast.UAdd,
 )
