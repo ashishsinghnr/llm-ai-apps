@@ -579,7 +579,7 @@ if __name__ == "__main__":
 - [ ] **Step 2: Run through the proxy**
 
 Run: `python crewai_samples/03_custom_tools.py`
-Expected: verbose logs show tool calls; result includes `35583` and `words=5`. Exit 0.
+Expected: verbose logs show tool calls; result includes `35606` (= 1547*23 + sqrt(625) = 35581 + 25) and `words=5`. Exit 0.
 
 - [ ] **Step 3: Commit**
 
