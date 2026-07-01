@@ -48,6 +48,9 @@ crew = Crew(agents=[summarizer], tasks=[task], process=Process.sequential, verbo
 if __name__ == "__main__":
     result = crew.kickoff(inputs={"topic": "the CrewAI framework"})
     s = result.pydantic
+    if s is None:
+        print("No valid structured output produced (guardrail retries exhausted).")
+        raise SystemExit(1)
     print("\n=== STRUCTURED ===\nTitle:", s.title)
     for b in s.bullets:
         print(" -", b)

@@ -21,6 +21,11 @@ def test_guardrail_rejects_too_few_bullets():
     assert ok is False
 
 
+def test_guardrail_rejects_too_many_bullets():
+    ok, _ = mod.summarize_guardrail(_FakeOutput(["a", "b", "c", "d", "e", "f"]))
+    assert ok is False
+
+
 def test_guardrail_accepts_valid_count():
     ok, _ = mod.summarize_guardrail(_FakeOutput(["a", "b", "c"]))
     assert ok is True
