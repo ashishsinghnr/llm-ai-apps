@@ -1,0 +1,15 @@
+# ---------------------------------------------------------------------------
+# learn_mcp — Financial Stock Analysis MCP Server
+# Install into the repo's active venv:
+#   venv/bin/pip install -r learn_mcp/requirements-mcp.txt
+# ---------------------------------------------------------------------------
+
+mcp>=1.28            # Model Context Protocol SDK (FastMCP server)
+httpx>=0.27          # async HTTP client for the Finnhub REST API
+yfinance>=0.2.40     # free historical OHLCV (fallback when Finnhub tier lacks candles)
+pandas>=2.0          # dataframes for indicator math (pulled in by yfinance too)
+numpy>=1.24          # numerics for indicators + Monte Carlo prediction
+python-dotenv>=1.0   # load FINNHUB_API_KEY and toggles from .env
+
+# dev / verification
+pytest>=8.0

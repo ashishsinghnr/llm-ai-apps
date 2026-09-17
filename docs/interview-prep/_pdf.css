@@ -1,0 +1,121 @@
+/* Print stylesheet for the interview revision pack. */
+
+body {
+  font-family: -apple-system, "Helvetica Neue", Arial, sans-serif;
+  font-size: 10.5pt;
+  line-height: 1.5;
+  color: #1a1a1a;
+  max-width: none;
+  margin: 0;
+}
+
+/* ── Headings ─────────────────────────────────────────────── */
+h1 {
+  font-size: 21pt;
+  color: #0b3d63;
+  border-bottom: 2.5px solid #0b3d63;
+  padding-bottom: 6px;
+  margin: 0 0 14px;
+}
+h2 {
+  font-size: 15pt;
+  color: #0b3d63;
+  border-bottom: 1px solid #c3d4e0;
+  padding-bottom: 3px;
+  margin: 20px 0 9px;
+  page-break-after: avoid;
+}
+h3 {
+  font-size: 12pt;
+  color: #14507d;
+  margin: 15px 0 6px;
+  page-break-after: avoid;
+}
+h4 {
+  font-size: 10.8pt;
+  color: #2c3e50;
+  margin: 11px 0 4px;
+  page-break-after: avoid;
+}
+
+/* ── Code ─────────────────────────────────────────────────── */
+code {
+  font-family: "SF Mono", Menlo, Consolas, monospace;
+  font-size: 8.9pt;
+  background: #eef2f5;
+  padding: 1px 4px;
+  border-radius: 3px;
+  color: #a33;
+}
+pre {
+  background: #f7f9fa;
+  border: 1px solid #d8e1e8;
+  border-left: 3px solid #0b3d63;
+  border-radius: 4px;
+  padding: 9px 11px;
+  font-size: 8.5pt;
+  line-height: 1.42;
+  overflow: visible;
+  white-space: pre-wrap;      /* wrap long lines instead of clipping */
+  word-wrap: break-word;
+  page-break-inside: avoid;
+}
+pre code {
+  background: none;
+  padding: 0;
+  color: #1a1a1a;
+  font-size: inherit;
+}
+
+/* ── Tables ───────────────────────────────────────────────── */
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 10px 0;
+  font-size: 9pt;
+  page-break-inside: avoid;
+}
+th {
+  background: #0b3d63;
+  color: #fff;
+  text-align: left;
+  padding: 5px 7px;
+  font-weight: 600;
+}
+td {
+  border: 1px solid #d3dde4;
+  padding: 4px 7px;
+  vertical-align: top;
+}
+tr:nth-child(even) td { background: #f6f9fb; }
+
+/* ── Blockquotes — the "say this out loud" answers ─────────── */
+blockquote {
+  margin: 9px 0;
+  padding: 7px 13px;
+  background: #f2f8fd;
+  border-left: 3.5px solid #2e86c1;
+  color: #14344a;
+  page-break-inside: avoid;
+}
+blockquote p { margin: 4px 0; }
+
+/* ── Lists ────────────────────────────────────────────────── */
+ul, ol { margin: 7px 0; padding-left: 22px; }
+li { margin: 2.5px 0; }
+
+hr {
+  border: none;
+  border-top: 1px solid #ccd8e0;
+  margin: 16px 0;
+}
+
+strong { color: #0b2e4a; }
+
+/* ── Page control ─────────────────────────────────────────── */
+.page-break { page-break-after: always; }
+
+@page {
+  size: A4;
+  margin: 15mm 14mm;
+}

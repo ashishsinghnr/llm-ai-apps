@@ -4,3 +4,14 @@ __pycache__/
 *.pyc
 venv/
 .venv/
+venv-pai/
+venv-crewai/
+
+# learn_mcp runtime state (watchlist, generated CA bundle) — machine-specific
+learn_mcp/data/
+
+# macOS finder metadata
+.DS_Store
+
+# Machine-specific Claude Code permission allowlist (absolute paths)
+.claude/settings.json

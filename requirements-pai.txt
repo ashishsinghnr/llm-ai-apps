@@ -1,0 +1,23 @@
+# Pydantic AI sample track — dependencies
+# =========================================
+# Install into a DEDICATED venv (keep it separate from the LangChain track:
+# pydantic-ai pulls google-genai>=2.0, which conflicts with langchain-google-genai).
+#
+#   python3 -m venv venv-pai
+#   source venv-pai/bin/activate
+#   pip install -r requirements-pai.txt
+
+# Core — pydantic-ai bundles pydantic-graph, the Logfire SDK, and the
+# OpenAI/Google provider clients.
+pydantic-ai==2.0.0
+
+# OTLP/HTTP span export so Pydantic AI's Logfire traces also reach
+# Langfuse and New Relic (see pydantic_ai_samples/config.py).
+opentelemetry-exporter-otlp-proto-http==1.42.1
+
+# Makes Python's TLS use the OS trust store, so OTLP export works behind a
+# corporate TLS-inspecting proxy (Zscaler/Netskope). Same fix the root README
+# documents for Langfuse SSL errors.
+pip-system-certs
+
+python-dotenv==1.2.2
