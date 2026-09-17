@@ -47,7 +47,7 @@ Read this in the 5 minutes before the call.
 
 | Metric | Value | Source |
 |---|---|---|
-| Cost saving from model routing + cache | measured per-run, printed | `crewai_samples/06_cost_aware_crew.py` |
+| Cost saving from model routing + cache | measured per-run, printed | `2_crewai/06_cost_aware_crew.py` |
 | Cheap vs strong model price gap | gpt-5-mini ≈ 5× cheaper than gpt-5 | gateway `/models` |
 | Cached input token billed at | ~10% of full price | `CACHE_DISCOUNT = 0.10` |
 | Loop economics break-even | below ~50% accept rate, a loop costs more than it saves | `07_market_digest.py` |

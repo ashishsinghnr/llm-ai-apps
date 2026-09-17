@@ -311,5 +311,5 @@ express "go back." Three things make the loop safe:
 > a set of known-good and known-bad outputs and measure the evaluator's agreement
 > with human labels; treat it as a classifier with precision/recall. Second, where
 > the criterion is objectively checkable, don't use an LLM at all — which is
-> exactly what `crewai_samples/07_market_digest.py` does: `verify_call()` is pure
+> exactly what `2_crewai/07_market_digest.py` does: `verify_call()` is pure
 > Python, so it's free, deterministic, and can't grade its own homework.

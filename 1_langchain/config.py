@@ -30,7 +30,9 @@ import os
 import time
 from dotenv import load_dotenv
 
-load_dotenv()
+# The .env lives at the repo root (one level up from this file).  Load it
+# explicitly so samples work regardless of the current working directory.
+load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env"))
 
 # ── Environment variables ─────────────────────────────────────────────
 NERD_API_TOKEN = os.environ.get("NERD_COMPLETION_API_TOKEN")

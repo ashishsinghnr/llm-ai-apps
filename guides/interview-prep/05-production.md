@@ -7,7 +7,7 @@ prod." Most interview loops weight it heavily and most candidates have nothing.
 
 ## 1. Inference economics (your strongest production story)
 
-**File:** [crewai_samples/06_cost_aware_crew.py](../../crewai_samples/06_cost_aware_crew.py)
+**File:** [2_crewai/06_cost_aware_crew.py](../../2_crewai/06_cost_aware_crew.py)
 
 Sample 05 ran both agents on `gpt-5` — the "biggest model for everything"
 anti-pattern. Sample 06 fixes it and **prints a measured before/after**.
@@ -72,7 +72,7 @@ structural cost to close it.
 
 ## 2. Self-improving loops that don't burn money
 
-**File:** [crewai_samples/07_market_digest.py](../../crewai_samples/07_market_digest.py)
+**File:** [2_crewai/07_market_digest.py](../../2_crewai/07_market_digest.py)
 
 The five parts of a loop that survives production:
 
@@ -136,7 +136,7 @@ Four things worth pointing out:
 
 **The gotcha to mention:** Pydantic AI exports via OTLP, and New Relic's OTLP
 *ingest* host is not `NEW_RELIC_HOST` (that's the APM collector, which rejects
-OTLP). `pydantic_ai_samples/config.py` derives it. And because live runs silence
+OTLP). `3_pydantic_ai/config.py` derives it. And because live runs silence
 per-batch export errors to keep output readable, a misconfigured backend fails
 *invisibly* — so there's a `check_observability()` probe to verify traces actually
 land. Silent telemetry failure is worse than none, because you trust an empty

@@ -80,7 +80,7 @@ where bugs are silent and the network is where tests are flaky.
 
 ## Consuming MCP from an agent framework
 
-**File:** [crewai_samples/05_mcp_stock_analysis.py](../../crewai_samples/05_mcp_stock_analysis.py)
+**File:** [2_crewai/05_mcp_stock_analysis.py](../../2_crewai/05_mcp_stock_analysis.py)
 
 ```python
 server_params = StdioServerParameters(

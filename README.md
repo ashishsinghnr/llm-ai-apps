@@ -1,97 +1,76 @@
-# LangChain & LangGraph Learning App
+# LLM Apps — Agent Framework Learning Tracks
 
-A hands-on, progressive introduction to LangChain and LangGraph — 13 samples that build on each other, each available in both **OpenAI** and **Google Gemini** variants.
+A hands-on curriculum for building LLM applications. The same 13 agent patterns
+are re-expressed across three frameworks so you can compare them
+pattern-for-pattern, plus two standalone packages covering the Model Context
+Protocol and multi-criteria decision-making.
 
-> **Also available: a parallel [Pydantic AI](https://pydantic.dev/docs/ai/) track.** The same 13 patterns re-expressed with Pydantic AI 2.0 live in [`pydantic_ai_samples/`](pydantic_ai_samples/) — each sample runs both providers inline so you can compare the frameworks pattern-for-pattern. It uses its own virtualenv (`requirements-pai.txt`); see [pydantic_ai_samples/README.md](pydantic_ai_samples/README.md).
+Every sample runs against the **NERD_COMPLETION** proxy (OpenAI + Google
+Gemini) and is instrumented for **Langfuse** and **New Relic AI Monitoring**.
 
-## Architecture Overview
+## Where to start
 
-```
-                        ┌─────────────────────────────────────────────┐
-                        │              config.py                      │
-                        │  ┌─────────────┐  ┌──────────────────────┐  │
-                        │  │ get_openai_  │  │ get_google_llm()     │  │
-                        │  │ llm()        │  │ get_embeddings()     │  │
-                        │  └─────────────┘  └──────────────────────┘  │
-                        │  ┌─────────────────────────────────────────┐ │
-                        │  │ invoke_with_retry() / run_with_retry() │ │
-                        │  │ Centralized retry with lazy error       │ │
-                        │  │ loading (OpenAI + Google errors)        │ │
-                        │  └─────────────────────────────────────────┘ │
-                        └──────────────────┬──────────────────────────┘
-                                           │
-              ┌────────────────────────────┼────────────────────────────┐
-              │                            │                            │
-     ┌────────┴────────┐        ┌──────────┴──────────┐      ┌─────────┴─────────┐
-     │  Basics (01-03) │        │  Agents (04-05)     │      │  LangGraph (07-13) │
-     │                 │        │                     │      │                    │
-     │  01 Basic LLM   │        │  04 Agent + Tools   │      │  07 StateGraph     │
-     │  02 Chains/LCEL │        │  05 Multi-Agent     │      │  08 RAG            │
-     │  03 Memory/Chat │        │                     │      │  09 Structured Out │
-     └─────────────────┘        └─────────────────────┘      │  10 Agentic RAG   │
-                                                             │  11 Human-in-Loop │
-              ┌──────────────────────────────────────┐       │  12 Orch-Worker   │
-              │  06 Streaming (standalone)           │       │  13 Eval-Optimizer │
-              └──────────────────────────────────────┘       └───────────────────┘
+| Track | Contents | Venv |
+| ----- | -------- | ---- |
+| [`1_langchain/`](1_langchain/) | **Start here.** 13 patterns × 2 providers — LangChain + LangGraph | `venv` |
+| [`2_crewai/`](2_crewai/) | Role-based crews, MCP tool use, cost-aware routing | `venv-crewai` |
+| [`3_pydantic_ai/`](3_pydantic_ai/) | The same 13 patterns, type-safe, both providers inline | `venv-pai` |
+| [`learn_mcp/`](learn_mcp/) | A real MCP server: stock quotes, indicators, forecasts | `venv` |
+| [`learn_ahp/`](learn_ahp/) | Analytic Hierarchy Process over an agent message bus | `venv` |
 
-     Each sample has two variants:
-       xx_<name>.py         → OpenAI (GPT-5 via NERD proxy)
-       xx_<name>_google.py  → Google Gemini (gemini-2.5-flash via NERD proxy)
-```
+The numbered tracks are **script curricula** — `cd` into one and run the samples
+in order. `learn_mcp/` and `learn_ahp/` are **importable packages** run as
+`python -m learn_mcp.server` from the repo root, which is why they keep
+non-numeric names (Python module names cannot begin with a digit).
 
-## Setup
+Setup instructions for each venv: [`setup/README.md`](setup/README.md).
+Architecture, blog posts, and design specs: [`guides/`](guides/).
+
+## Quick start
 
 ```bash
-# 1. Create a virtual environment
-python3 -m venv venv
-source venv/bin/activate
+python3 -m venv venv && source venv/bin/activate
+pip install -r setup/requirements.txt
 
-# 2. Install dependencies
-pip install -r requirements.txt
+cp .env.example .env      # add NERD_COMPLETION_API_TOKEN + NERD_COMPLETION_BASE_URL
 
-# 3. Configure environment variables
-cp .env.example .env
-# Edit .env with your NERD_COMPLETION_API_TOKEN and NERD_COMPLETION_BASE_URL
+cd 1_langchain && python 01_basic_llm.py
 ```
 
-## Samples (run in order)
+## The 13 patterns
+
+Each numbered sample has a `_google.py` twin (e.g. `04_agent_tools_google.py`)
+that runs the identical pattern on Gemini.
 
 ### Foundations
 
-| # | File | What You Learn |
+| # | File | What you learn |
 |---|------|----------------|
-| 01 | `01_basic_llm.py` | Chat Models, Prompt Templates, basic LLM invocation |
-| 02 | `02_chains_lcel.py` | LCEL pipe syntax, Output Parsers (string & JSON), sequential chains |
+| 01 | `01_basic_llm.py` | Chat models, prompt templates, basic invocation |
+| 02 | `02_chains_lcel.py` | LCEL pipe syntax, output parsers, sequential chains |
 | 03 | `03_memory_chat.py` | Conversation history, session management, multi-turn chat |
 
-### Agents & Tools
+### Agents & tools
 
-| # | File | What You Learn |
+| # | File | What you learn |
 |---|------|----------------|
-| 04 | `04_agent_tools.py` | `@tool` decorator, `create_agent()`, ReAct loop, AST-safe math evaluation |
-| 05 | `05_multi_agent.py` | Specialized agents (research + writer), supervisor coordination pattern |
+| 04 | `04_agent_tools.py` | `@tool` decorator, `create_agent()`, ReAct loop, AST-safe math |
+| 05 | `05_multi_agent.py` | Specialized agents (research + writer), supervisor pattern |
+| 06 | `06_streaming.py` | Token-by-token streaming, `astream_events` |
 
-### Streaming
+### LangGraph patterns
 
-| # | File | What You Learn |
-|---|------|----------------|
-| 06 | `06_streaming.py` | Token-by-token streaming, `astream_events`, real-time output |
-
-### LangGraph Patterns
-
-| # | File | Pattern | What You Learn |
+| # | File | Pattern | What you learn |
 |---|------|---------|----------------|
 | 07 | `07_langgraph.py` | Routing | `StateGraph`, conditional edges, LLM-driven routing |
-| 08 | `08_rag.py` | RAG | Vector embeddings, retrieval, context-grounded generation |
-| 09 | `09_structured_output.py` | Structured Output | Pydantic models, `with_structured_output()`, validation |
+| 08 | `08_rag.py` | RAG | Embeddings, retrieval, context-grounded generation |
+| 09 | `09_structured_output.py` | Structured output | Pydantic models, `with_structured_output()` |
 | 10 | `10_agentic_rag.py` | Agentic RAG | Agent-driven retrieval — search only when needed |
-| 11 | `11_human_in_the_loop.py` | Human-in-the-Loop | `interrupt()` / `Command(resume=...)`, checkpointer |
-| 12 | `12_orchestrator_worker.py` | Orchestrator-Worker | `Send()` API, dynamic parallelism, reducer pattern |
-| 13 | `13_evaluator_optimizer.py` | Evaluator-Optimizer | Graph cycles, self-correcting feedback loop |
+| 11 | `11_human_in_the_loop.py` | Human-in-the-loop | `interrupt()` / `Command(resume=...)`, checkpointer |
+| 12 | `12_orchestrator_worker.py` | Orchestrator-worker | `Send()` API, dynamic parallelism, reducers |
+| 13 | `13_evaluator_optimizer.py` | Evaluator-optimizer | Graph cycles, self-correcting feedback loop |
 
-> Every sample has a `_google.py` variant (e.g., `04_agent_tools_google.py`) that runs the same pattern with Google Gemini.
-
-### LangGraph Pattern Diagrams
+### Pattern diagrams
 
 **07 — Routing**
 ```
@@ -134,116 +113,100 @@ START ──▶ classify ──▶ check_action ──┬──▶ execute_actio
       └───────────────────┘  (if rejected, loop back)
 ```
 
-## Project Structure
+## Project structure
 
 ```
-├── config.py                  # LLM clients, embeddings, retry + Langfuse helpers
-├── 01_basic_llm.py            # ... through 13_evaluator_optimizer.py
-├── *_google.py                # Google Gemini variants of each sample
-├── studio_graphs.py           # Clean graph exports for LangGraph Studio
-├── langgraph.json             # LangGraph Studio configuration
-├── requirements.txt           # Python dependencies
+├── 1_langchain/               # LangChain + LangGraph track
+│   ├── config.py              #   LLM clients, embeddings, retry + Langfuse helpers
+│   ├── 01_basic_llm.py … 13_evaluator_optimizer.py  (+ _google twins)
+│   ├── studio_graphs.py       #   graph exports for LangGraph Studio
+│   └── langgraph.json         #   LangGraph Studio config
+├── 2_crewai/                  # CrewAI track (own config.py + tests/)
+├── 3_pydantic_ai/             # Pydantic AI track (own config.py)
+├── learn_mcp/                 # MCP server package (+ tests/)
+├── learn_ahp/                 # AHP decision package
+├── guides/                    # architecture, blog posts, design specs
+├── setup/                     # requirements files, one per venv
 ├── newrelic.ini               # New Relic agent config (gitignored)
 ├── .env                       # API tokens (gitignored)
-├── .env.example               # Template for required env vars
-└── .claude/skills/            # Claude Code skills (Langfuse, etc.) for AI coding assistants
+└── .env.example               # template for required env vars
 ```
 
-## Key Design Decisions
+Each track carries its own `config.py`, so `from config import ...` resolves
+when you run samples from inside the track folder. The three configs are
+genuinely different — they wrap different SDKs — not copies to keep in sync.
 
-- **Centralized config** — All LLM setup, retry logic, and Langfuse callbacks in `config.py`; sample files stay focused on teaching the pattern
-- **Lazy error loading** — Retry utilities import OpenAI/Google error classes on demand, so you don't need both SDKs installed
-- **Optional Langfuse** — `langfuse_config()` returns the user's `base` config unchanged when keys are missing, so samples run with or without Langfuse credentials
-- **AST-safe eval** — Calculator tools use `ast.parse` + whitelist validation instead of raw `eval()`
-- **Structured tool observations** — Agent tools return `Status`/`Summary`/`Next` fields following the agent-harness-construction pattern
-- **Dual-provider samples** — Every pattern works with both OpenAI and Google Gemini via the NERD_COMPLETION proxy
+## Key design decisions
+
+- **Per-track config** — LLM setup, retry logic, and Langfuse callbacks live in each track's `config.py`; sample files stay focused on teaching the pattern
+- **Lazy error loading** — retry helpers import OpenAI/Google error classes on demand, so you don't need both SDKs installed
+- **Optional observability** — `langfuse_config()` returns the base config unchanged when keys are missing, so samples run with or without credentials
+- **AST-safe eval** — calculator tools use `ast.parse` + a whitelist instead of raw `eval()`
+- **Structured tool observations** — tools return `Status`/`Summary`/`Next` fields, following the agent-harness-construction pattern
+- **Dual-provider** — every pattern works on both OpenAI and Gemini via the NERD_COMPLETION proxy
+- **Separate venvs** — CrewAI, PydanticAI, and LangChain pin conflicting dependencies; see [`setup/README.md`](setup/README.md)
 
 ## Observability
 
-Every sample is instrumented with **two** independent observability backends — pick whichever fits your workflow (or run both):
+Two independent backends — pick either, or run both:
 
-| Backend       | What it captures                                      | Strength                                              |
-| ------------- | ----------------------------------------------------- | ----------------------------------------------------- |
-| Langfuse      | Per-trace LLM/tool/retriever spans, tokens, sessions  | Purpose-built LLM tracing, prompt mgmt, dataset evals |
-| New Relic AI  | LLM events as part of full APM/transaction traces     | Co-located with infra/app metrics, alerting, SLOs     |
+| Backend      | What it captures                                     | Strength                                              |
+| ------------ | ---------------------------------------------------- | ----------------------------------------------------- |
+| Langfuse     | Per-trace LLM/tool/retriever spans, tokens, sessions | Purpose-built LLM tracing, prompt mgmt, dataset evals |
+| New Relic AI | LLM events inside full APM/transaction traces        | Co-located with infra metrics, alerting, SLOs         |
 
-### Langfuse (LLM-native tracing)
+### Langfuse
 
-Configured via the LangChain `CallbackHandler` integration — the recommended approach per the [Langfuse docs](https://langfuse.com/integrations/frameworks/langchain). The callback attaches at the top of every invocation in `config={"callbacks": [...]}`, so:
+Wired via the LangChain `CallbackHandler` integration ([docs](https://langfuse.com/integrations/frameworks/langchain)). The callback attaches at every invocation in `config={"callbacks": [...]}`, so:
 
-- Model, tokens, and cost are auto-captured from LangChain LLM events
+- Model, tokens, and cost are auto-captured
 - Spans nest correctly across LCEL chains, agents, and LangGraph nodes
-- Sample 03 (memory) and 11 (HITL) surface the chat/thread id as a Langfuse `session_id` so multi-turn flows group together in the Sessions view
-- Each sample tags its traces (`sample-NN`, pattern name, `openai`/`google`) for filtering in the Traces view
+- Samples 03 (memory) and 11 (HITL) set a `session_id`, so multi-turn flows group in the Sessions view
+- Each sample tags traces (`sample-NN`, pattern name, `openai`/`google`) for filtering
 
 **Setup:**
 
-1. Get keys from the Langfuse UI → **Settings → API Keys** ([cloud.langfuse.com](https://cloud.langfuse.com) or self-hosted)
-2. Set in `.env` (see `.env.example`):
-   ```bash
-   LANGFUSE_PUBLIC_KEY=pk-lf-...
-   LANGFUSE_SECRET_KEY=sk-lf-...
-   LANGFUSE_BASE_URL=https://cloud.langfuse.com   # or us./jp./hipaa.cloud.langfuse.com / self-hosted
-   ```
-3. Install the new dependency:
-   ```bash
-   pip install -r requirements.txt
-   ```
-4. Run any sample normally — traces post asynchronously and are flushed in the script's `finally` block:
-   ```bash
-   python 04_agent_tools.py
-   ```
-5. View traces at the configured `LANGFUSE_BASE_URL` → **Tracing → Traces / Sessions**
+1. Get keys from the Langfuse UI → **Settings → API Keys**
+2. Set `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` in `.env` (see `.env.example`)
+3. Run any sample — traces post asynchronously and flush in the script's `finally` block
+4. View at your `LANGFUSE_BASE_URL` → **Tracing → Traces / Sessions**
 
-If `LANGFUSE_PUBLIC_KEY`/`LANGFUSE_SECRET_KEY` are not set, the helpers are no-ops — samples still run, just without Langfuse traces.
+Without those keys the helpers are no-ops; samples still run.
 
 #### Troubleshooting — `SSLCertVerificationError` on corporate networks
 
-If you see repeated `SSLCertVerificationError: self-signed certificate in certificate chain` from `cloud.langfuse.com`, you're behind a corporate TLS-inspecting proxy (Zscaler, Netskope, etc.). Python's `requests` library uses [certifi](https://pypi.org/project/certifi/)'s bundled trust store and doesn't see your corporate root CA — even though macOS keychain does. The one-line fix:
+Repeated `SSLCertVerificationError: self-signed certificate in certificate chain` means a TLS-inspecting proxy (Zscaler, Netskope) is in the path. Python's `requests` uses [certifi](https://pypi.org/project/certifi/)'s trust store and never sees your corporate root CA, even though the macOS keychain does:
 
 ```bash
-pip install pip-system-certs
-```
-
-This patches `requests` to read from the OS trust store, so the Langfuse OTel exporter can verify the proxy's cert. Alternatively, point at a corporate CA bundle directly:
-
-```bash
+pip install pip-system-certs          # patches requests to use the OS trust store
+# or:
 export REQUESTS_CA_BUNDLE=/path/to/corp-ca.pem
 ```
 
-#### The Langfuse Agent Skill
-
-The Langfuse [Agent Skill](https://github.com/langfuse/skills/tree/main/skills/langfuse) for AI coding assistants is installed at [.claude/skills/langfuse/](.claude/skills/langfuse/) — Claude Code (and other compatible editors) auto-load it when working on Langfuse-related tasks.
-
 ### New Relic AI Monitoring
 
-#### What's auto-captured
-- LLM calls (model, tokens, duration, cost)
-- Chain executions and agent/tool invocations
-- Prompt and response content
-- Distributed traces across sequential chains
+Auto-captures LLM calls (model, tokens, duration, cost), chain executions, agent/tool invocations, prompt/response content, and distributed traces.
 
-#### Setup
-1. Set `NEW_RELIC_LICENSE_KEY` in your `.env` file
-2. Ensure these settings in `newrelic.ini`:
+1. Set `NEW_RELIC_LICENSE_KEY` in `.env`
+2. Confirm in `newrelic.ini`:
    ```ini
    ai_monitoring.enabled = true
    ai_monitoring.streaming.enabled = true
    ai_monitoring.record_content.enabled = true
    ```
-3. Run with New Relic:
+3. Run from inside a track — `newrelic.ini` stays at the repo root, so reference it one level up:
    ```bash
-   NEW_RELIC_CONFIG_FILE=newrelic.ini newrelic-admin run-program python 01_basic_llm.py
+   cd 1_langchain
+   NEW_RELIC_CONFIG_FILE=../newrelic.ini newrelic-admin run-program python 01_basic_llm.py
    ```
-4. View results in **New Relic UI → AI Monitoring**
+4. View in **New Relic UI → AI Monitoring**
 
 ## LangGraph Studio
 
-Serve the interactive graphs locally:
-
 ```bash
+cd 1_langchain
 langgraph dev
 # Open: https://smith.langchain.com/studio/?baseUrl=http://127.0.0.1:2024
 ```
 
-Available graphs: Agent Tools, LangGraph Router, Agentic RAG, Human-in-the-Loop, Orchestrator-Worker, Evaluator-Optimizer.
+Graphs: Agent Tools, Router, Agentic RAG, Human-in-the-Loop, Orchestrator-Worker, Evaluator-Optimizer.

@@ -1,7 +1,13 @@
 # Repo Restructure — Numbered Learning Tracks
 
+> **⚠️ SUPERSEDED by [`2026-09-18-repo-restructure-design.md`](2026-09-18-repo-restructure-design.md).**
+> Never implemented. Two of its premises proved wrong on re-examination: the
+> three `config.py` files are already different (not copies to duplicate), and
+> its "zero edits to sample code" invariant held only because it never changed
+> nesting depth. Kept for history — do not execute this version.
+
 **Date:** 2026-08-17
-**Status:** Approved, pending implementation
+**Status:** Superseded, never implemented
 **Model:** `ed-donner/agents` folder layout (numbered tracks + `guides/` + `setup/`)
 
 ## Problem

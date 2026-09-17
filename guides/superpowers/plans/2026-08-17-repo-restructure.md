@@ -1,5 +1,12 @@
 # Repo Restructure — Numbered Learning Tracks — Implementation Plan
 
+> **⚠️ SUPERSEDED — DO NOT EXECUTE.** This plan implements the withdrawn
+> [`2026-08-17` spec](../specs/2026-08-17-repo-restructure-design.md). The
+> restructure actually shipped on 2026-09-18 per
+> [`2026-09-18-repo-restructure-design.md`](../specs/2026-09-18-repo-restructure-design.md),
+> with a different track layout (`1_langchain/` as one folder, not
+> `1_foundations` + `2_langchain_langgraph`). Kept for history only.
+>
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Reorganize the repo into numbered learning-track folders (`1_foundations`, `2_langchain_langgraph`, `3_crewai`, `4_pydantic_ai`) plus `guides/` and `setup/`, without editing any sample code or breaking the live MCP server.

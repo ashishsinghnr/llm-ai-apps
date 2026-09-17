@@ -38,8 +38,8 @@ answer "have you actually built this?" with a file reference every time.
 ```
 llmapps/
 ├── 01–13_*.py              LangChain/LangGraph, 13 patterns × 2 providers (26 files)
-├── pydantic_ai_samples/    Same 13 patterns in Pydantic AI 2.0 (single file, dual provider)
-├── crewai_samples/         7 samples: crews → tools → structured → MCP → cost → loop
+├── 3_pydantic_ai/    Same 13 patterns in Pydantic AI 2.0 (single file, dual provider)
+├── 2_crewai/         7 samples: crews → tools → structured → MCP → cost → loop
 ├── learn_mcp/              A real MCP server: 10 tools, 5 resources, 4 prompts
 ├── learn_ahp/              Agent Host Protocol simulation (multi-client state sync)
 ├── config.py               LLM factories, retry, Langfuse wiring
@@ -123,7 +123,7 @@ Read this in the 5 minutes before the call.
 
 | Metric | Value | Source |
 |---|---|---|
-| Cost saving from model routing + cache | measured per-run, printed | `crewai_samples/06_cost_aware_crew.py` |
+| Cost saving from model routing + cache | measured per-run, printed | `2_crewai/06_cost_aware_crew.py` |
 | Cheap vs strong model price gap | gpt-5-mini ≈ 5× cheaper than gpt-5 | gateway `/models` |
 | Cached input token billed at | ~10% of full price | `CACHE_DISCOUNT = 0.10` |
 | Loop economics break-even | below ~50% accept rate, a loop costs more than it saves | `07_market_digest.py` |
@@ -481,7 +481,7 @@ express "go back." Three things make the loop safe:
 > a set of known-good and known-bad outputs and measure the evaluator's agreement
 > with human labels; treat it as a classifier with precision/recall. Second, where
 > the criterion is objectively checkable, don't use an LLM at all — which is
-> exactly what `crewai_samples/07_market_digest.py` does: `verify_call()` is pure
+> exactly what `2_crewai/07_market_digest.py` does: `verify_call()` is pure
 > Python, so it's free, deterministic, and can't grade its own homework.
 
 
@@ -718,7 +718,7 @@ where bugs are silent and the network is where tests are flaky.
 
 ### Consuming MCP from an agent framework
 
-**File:** `crewai_samples/05_mcp_stock_analysis.py`
+**File:** `2_crewai/05_mcp_stock_analysis.py`
 
 ```python
 server_params = StdioServerParameters(
@@ -802,7 +802,7 @@ prod." Most interview loops weight it heavily and most candidates have nothing.
 
 ### 1. Inference economics (your strongest production story)
 
-**File:** `crewai_samples/06_cost_aware_crew.py`
+**File:** `2_crewai/06_cost_aware_crew.py`
 
 Sample 05 ran both agents on `gpt-5` — the "biggest model for everything"
 anti-pattern. Sample 06 fixes it and **prints a measured before/after**.
@@ -867,7 +867,7 @@ structural cost to close it.
 
 ### 2. Self-improving loops that don't burn money
 
-**File:** `crewai_samples/07_market_digest.py`
+**File:** `2_crewai/07_market_digest.py`
 
 The five parts of a loop that survives production:
 
@@ -931,7 +931,7 @@ Four things worth pointing out:
 
 **The gotcha to mention:** Pydantic AI exports via OTLP, and New Relic's OTLP
 *ingest* host is not `NEW_RELIC_HOST` (that's the APM collector, which rejects
-OTLP). `pydantic_ai_samples/config.py` derives it. And because live runs silence
+OTLP). `3_pydantic_ai/config.py` derives it. And because live runs silence
 per-batch export errors to keep output readable, a misconfigured backend fails
 *invisibly* — so there's a `check_observability()` probe to verify traces actually
 land. Silent telemetry failure is worse than none, because you trust an empty
@@ -1169,7 +1169,7 @@ Answers are written to be *said out loud*. Each ends with a file you can point a
 > cheap. Supervisor puts an LLM in charge of delegation, which handles variable
 > workflows but adds a call per routing decision and a failure mode where the
 > supervisor loops. I default to sequential and add a supervisor only when the
-> path genuinely varies. (`05`, `crewai_samples/02`)
+> path genuinely varies. (`05`, `2_crewai/02`)
 
 **Q19. How do agents share information?**
 > Explicitly. CrewAI uses `context=[research_task]` to feed one task's output into

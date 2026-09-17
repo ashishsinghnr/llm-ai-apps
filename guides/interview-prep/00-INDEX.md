@@ -27,8 +27,8 @@ answer "have you actually built this?" with a file reference every time.
 ```
 llmapps/
 ├── 01–13_*.py              LangChain/LangGraph, 13 patterns × 2 providers (26 files)
-├── pydantic_ai_samples/    Same 13 patterns in Pydantic AI 2.0 (single file, dual provider)
-├── crewai_samples/         7 samples: crews → tools → structured → MCP → cost → loop
+├── 3_pydantic_ai/    Same 13 patterns in Pydantic AI 2.0 (single file, dual provider)
+├── 2_crewai/         7 samples: crews → tools → structured → MCP → cost → loop
 ├── learn_mcp/              A real MCP server: 10 tools, 5 resources, 4 prompts
 ├── learn_ahp/              Agent Host Protocol simulation (multi-client state sync)
 ├── config.py               LLM factories, retry, Langfuse wiring

@@ -162,51 +162,65 @@ LLM Call → Chains → Memory → Tools → Agents → Graph → RAG
 
 ```
 llmapps/
-├── config.py                          ← Shared: LLM factories + embeddings
-├── newrelic.ini                       ← New Relic AI Monitoring config
-├── requirements.txt                   ← Dependencies
-├── .env                               ← API tokens (not committed)
-├── ARCHITECTURE.md                    ← This file
+├── newrelic.ini                           ← New Relic AI Monitoring config
+├── .env                                   ← API tokens (not committed)
+├── setup/                                 ← requirements, one file per venv
+├── guides/                                ← docs, incl. this file
 │
-├── 01_basic_llm.py                   ┐
-├── 01_basic_llm_google.py            ┘ Layer 1: Foundations
-├── 02_chains_lcel.py                 ┐
-├── 02_chains_lcel_google.py          ┘
-├── 03_memory_chat.py                 ┐
-├── 03_memory_chat_google.py          ┘
+├── 1_langchain/                           ← the track this file describes
+│   ├── config.py                          ← LLM factories + embeddings
+│   ├── studio_graphs.py                   ← LangGraph Studio exports
+│   ├── langgraph.json                     ← LangGraph Studio config
+│   │
+│   ├── 01_basic_llm.py                   ┐
+│   ├── 01_basic_llm_google.py            ┘ Layer 1: Foundations
+│   ├── 02_chains_lcel.py                 ┐
+│   ├── 02_chains_lcel_google.py          ┘
+│   ├── 03_memory_chat.py                 ┐
+│   ├── 03_memory_chat_google.py          ┘
+│   │
+│   ├── 04_agent_tools.py                 ┐
+│   ├── 04_agent_tools_google.py          ┘ Layer 2: Agents & Tools
+│   ├── 05_multi_agent.py                 ┐
+│   ├── 05_multi_agent_google.py          ┘
+│   ├── 06_streaming.py                   ┐
+│   ├── 06_streaming_google.py            ┘
+│   │
+│   ├── 07_langgraph.py                   ┐
+│   ├── 07_langgraph_google.py            ┘ Layer 3: LangGraph & Retrieval
+│   ├── 08_rag.py                         ┐
+│   ├── 08_rag_google.py                  ┘
+│   ├── 09_structured_output.py           ┐
+│   ├── 09_structured_output_google.py    ┘
+│   │
+│   ├── 10_agentic_rag.py                 ┐
+│   ├── 10_agentic_rag_google.py          ┘ Layer 4: Advanced Patterns
+│   ├── 11_human_in_the_loop.py           ┐
+│   ├── 11_human_in_the_loop_google.py    ┘
+│   │
+│   ├── 12_orchestrator_worker.py         ┐
+│   ├── 12_orchestrator_worker_google.py  ┘ Layer 5: Orchestration
+│   ├── 13_evaluator_optimizer.py         ┐
+│   └── 13_evaluator_optimizer_google.py  ┘
 │
-├── 04_agent_tools.py                 ┐
-├── 04_agent_tools_google.py          ┘ Layer 2: Agents & Tools
-├── 05_multi_agent.py                 ┐
-├── 05_multi_agent_google.py          ┘
-├── 06_streaming.py                   ┐
-├── 06_streaming_google.py            ┘
-│
-├── 07_langgraph.py                   ┐
-├── 07_langgraph_google.py            ┘ Layer 3: LangGraph & Retrieval
-├── 08_rag.py                         ┐
-├── 08_rag_google.py                  ┘
-├── 09_structured_output.py           ┐
-├── 09_structured_output_google.py    ┘
-│
-├── 10_agentic_rag.py                 ┐
-├── 10_agentic_rag_google.py          ┘ Layer 4: Advanced Patterns
-├── 11_human_in_the_loop.py           ┐
-├── 11_human_in_the_loop_google.py    ┘
-│
-├── 12_orchestrator_worker.py         ┐
-├── 12_orchestrator_worker_google.py  ┘ Layer 5: Orchestration
-├── 13_evaluator_optimizer.py         ┐
-└── 13_evaluator_optimizer_google.py  ┘
+├── 2_crewai/                              ← CrewAI track (own config.py)
+├── 3_pydantic_ai/                         ← Pydantic AI track (own config.py)
+├── learn_mcp/                             ← MCP server package
+└── learn_ahp/                             ← AHP decision package
 ```
 
 ---
 
 ## Running Any Sample
 
+Run from inside the track, so `from config import ...` resolves. `newrelic.ini`
+stays at the repo root, so reference it one level up:
+
 ```bash
+cd 1_langchain
+
 # With New Relic monitoring
-NEW_RELIC_CONFIG_FILE=newrelic.ini newrelic-admin run-program python <sample>.py
+NEW_RELIC_CONFIG_FILE=../newrelic.ini newrelic-admin run-program python <sample>.py
 
 # Without monitoring
 python <sample>.py
