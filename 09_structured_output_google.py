@@ -18,11 +18,13 @@ Run with New Relic:
 
 from typing import Literal
 from pydantic import BaseModel, Field
-from config import get_google_llm, invoke_with_retry
+from config import get_google_llm, invoke_with_retry, langfuse_config, flush_langfuse
 from langchain_core.prompts import ChatPromptTemplate
 import newrelic.agent
 
 llm = get_google_llm(temperature=0)
+
+_LF_TAGS = ["sample-09", "structured-output", "google"]
 
 
 # ===========================================================================
@@ -63,6 +65,8 @@ app = newrelic.agent.register_application(timeout=30)
 try:
     with newrelic.agent.BackgroundTask(app, name="structured-output-google", group="LangChain"):
 
+        trace_cfg = langfuse_config(tags=_LF_TAGS)
+
         # -------------------------------------------------------------------
         # Example A: Basic extraction — parse a movie review
         # -------------------------------------------------------------------
@@ -88,7 +92,7 @@ try:
             "slow. Overall though, a masterpiece — I'd give it a 9 out of 10."
         )
 
-        result = invoke_with_retry(chain, {"review": review_text})
+        result = invoke_with_retry(chain, {"review": review_text}, config=trace_cfg)
         if result:
             print(f"  Type:      {type(result).__name__}")
             print(f"  Title:     {result.title}")
@@ -122,7 +126,7 @@ try:
             "statistics, and data visualization."
         )
 
-        result = invoke_with_retry(chain_team, {"description": team_text})
+        result = invoke_with_retry(chain_team, {"description": team_text}, config=trace_cfg)
         if result:
             print(f"  Team: {result.team_name} ({result.size} members)")
             for person in result.members:
@@ -142,7 +146,7 @@ try:
 
         chain_raw = prompt | structured_llm_raw
 
-        result = invoke_with_retry(chain_raw, {"review": review_text})
+        result = invoke_with_retry(chain_raw, {"review": review_text}, config=trace_cfg)
         if result:
             print(f"  Keys returned: {list(result.keys())}")
             print(f"  Parsing error: {result['parsing_error']}")
@@ -152,4 +156,5 @@ try:
             print(f"  Raw content:   {raw_content}...")
 
 finally:
+    flush_langfuse()
     newrelic.agent.shutdown_agent(timeout=10)

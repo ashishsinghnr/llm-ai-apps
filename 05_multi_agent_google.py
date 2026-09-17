@@ -10,7 +10,7 @@ Run with New Relic:
   NEW_RELIC_CONFIG_FILE=newrelic.ini newrelic-admin run-program python 05_multi_agent_google.py
 """
 
-from config import get_google_llm, run_with_retry
+from config import get_google_llm, run_with_retry, langfuse_config, flush_langfuse
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.tools import tool
 from langchain_core.output_parsers import StrOutputParser
@@ -19,6 +19,8 @@ from langchain.agents import create_agent
 import newrelic.agent
 
 llm = get_google_llm(temperature=0)
+
+_LF_TAGS = ["sample-05", "multi-agent", "google"]
 
 
 # ===========================================================================
@@ -131,7 +133,7 @@ supervisor_prompt = ChatPromptTemplate.from_messages([
 supervisor_chain = supervisor_prompt | llm | StrOutputParser()
 
 
-def run_multi_agent(question: str):
+def run_multi_agent(question: str, trace_cfg: dict):
     """Run the full multi-agent pipeline: Supervisor → Research → Writer."""
 
     print(f"\n{'=' * 60}")
@@ -139,13 +141,15 @@ def run_multi_agent(question: str):
     print("=" * 60)
 
     print("\n--- SUPERVISOR planning ---")
-    plan = supervisor_chain.invoke({"input": question})
+    sup_cfg = {**trace_cfg, "run_name": "supervisor"}
+    plan = supervisor_chain.invoke({"input": question}, config=sup_cfg)
     print(plan)
 
     print("\n--- RESEARCH AGENT working ---")
     research_input = f"Research the following: {question}\n\nSupervisor guidance: {plan}"
     research_result = research_agent.invoke(
-        {"messages": [("human", research_input)]}
+        {"messages": [("human", research_input)]},
+        config={**trace_cfg, "run_name": "research-agent"},
     )
     research_output = research_result["messages"][-1].content
     print(f"Research output: {research_output[:200]}...")
@@ -156,7 +160,8 @@ def run_multi_agent(question: str):
         f"Research findings:\n{research_output}"
     )
     writer_result = writer_agent.invoke(
-        {"messages": [("human", writer_input)]}
+        {"messages": [("human", writer_input)]},
+        config={**trace_cfg, "run_name": "writer-agent"},
     )
     final_output = writer_result["messages"][-1].content
 
@@ -170,8 +175,8 @@ def run_multi_agent(question: str):
 # Step 4: Run examples
 # ===========================================================================
 
-def safe_run(question: str):
-    run_with_retry(lambda: run_multi_agent(question))
+def safe_run(question: str, trace_cfg: dict):
+    run_with_retry(lambda: run_multi_agent(question, trace_cfg))
 
 
 app = newrelic.agent.register_application(timeout=30)
@@ -179,7 +184,10 @@ app = newrelic.agent.register_application(timeout=30)
 try:
     with newrelic.agent.BackgroundTask(app, name="multi-agent-google", group="LangChain"):
 
-        safe_run("Write a blog post about what LangChain agents are and why they matter")
+        trace_cfg = langfuse_config(tags=_LF_TAGS)
+
+        safe_run("Write a blog post about what LangChain agents are and why they matter", trace_cfg)
 
 finally:
+    flush_langfuse()
     newrelic.agent.shutdown_agent(timeout=10)

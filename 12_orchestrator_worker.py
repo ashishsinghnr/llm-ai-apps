@@ -36,7 +36,7 @@ Run with New Relic:
 import operator
 from typing import TypedDict, Annotated
 from pydantic import BaseModel, Field
-from config import get_openai_llm, run_with_retry
+from config import get_openai_llm, run_with_retry, langfuse_config, flush_langfuse
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from langgraph.graph import StateGraph, END, START
@@ -45,6 +45,8 @@ from langgraph.types import Send
 import newrelic.agent
 
 llm = get_openai_llm(temperature=0)
+
+_LF_TAGS = ["sample-12", "orchestrator-worker", "openai"]
 
 
 # ===========================================================================
@@ -168,12 +170,14 @@ app_graph = graph.compile()
 # Step 5: Run examples
 # ===========================================================================
 
-def run_topic(topic: str):
+def run_topic(topic: str, trace_cfg: dict):
     print(f"\n{'=' * 60}")
     print(f"Topic: {topic}")
     print("=" * 60)
 
-    result = app_graph.invoke({"topic": topic})
+    # Top-level callback flows through orchestrator → workers → synthesizer.
+    # All parallel worker spans nest under this single trace in Langfuse.
+    result = app_graph.invoke({"topic": topic}, config=trace_cfg)
 
     print(f"\n{'─' * 60}")
     print("FINAL REPORT:")
@@ -181,8 +185,8 @@ def run_topic(topic: str):
     print(result["final_report"])
 
 
-def safe_run(topic: str):
-    run_with_retry(lambda: run_topic(topic))
+def safe_run(topic: str, trace_cfg: dict):
+    run_with_retry(lambda: run_topic(topic, trace_cfg))
 
 
 nr_app = newrelic.agent.register_application(timeout=30)
@@ -190,11 +194,14 @@ nr_app = newrelic.agent.register_application(timeout=30)
 try:
     with newrelic.agent.BackgroundTask(nr_app, name="orchestrator-worker", group="LangChain"):
 
+        trace_cfg = langfuse_config(tags=_LF_TAGS)
+
         # Example A: AI topic — orchestrator decides sections dynamically
-        safe_run("Artificial Intelligence in Healthcare")
+        safe_run("Artificial Intelligence in Healthcare", trace_cfg)
 
         # Example B: Different topic — may produce different number of sections
-        safe_run("History of Space Exploration")
+        safe_run("History of Space Exploration", trace_cfg)
 
 finally:
+    flush_langfuse()
     newrelic.agent.shutdown_agent(timeout=10)

@@ -35,7 +35,7 @@ Run with New Relic:
 
 import uuid
 from typing import TypedDict, Literal
-from config import get_openai_llm, run_with_retry
+from config import get_openai_llm, run_with_retry, langfuse_config, flush_langfuse
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from langgraph.graph import StateGraph, END, START
@@ -45,6 +45,8 @@ from langgraph.types import interrupt, Command
 import newrelic.agent
 
 llm = get_openai_llm(temperature=0)
+
+_LF_TAGS = ["sample-11", "human-in-the-loop", "openai"]
 
 
 # ===========================================================================
@@ -176,8 +178,15 @@ def run_scenario(label: str, query: str, human_decision: dict | None = None):
     print(f"Query: {query}")
     print("=" * 60)
 
-    # Each scenario gets its own thread
-    config = {"configurable": {"thread_id": str(uuid.uuid4())}}
+    # Each scenario gets its own thread.  Reuse thread_id as the Langfuse
+    # session_id so all interrupted/resumed turns of the same scenario group
+    # together in the Sessions view.
+    thread_id = str(uuid.uuid4())
+    config = langfuse_config(
+        session_id=thread_id,
+        tags=_LF_TAGS,
+        base={"configurable": {"thread_id": thread_id}},
+    )
 
     # First run — may hit an interrupt
     interrupted = False
@@ -235,4 +244,5 @@ try:
         )
 
 finally:
+    flush_langfuse()
     newrelic.agent.shutdown_agent(timeout=10)

@@ -24,7 +24,7 @@ Run with New Relic:
   NEW_RELIC_CONFIG_FILE=newrelic.ini newrelic-admin run-program python 10_agentic_rag_google.py
 """
 
-from config import get_google_llm, get_embeddings, run_with_retry
+from config import get_google_llm, get_embeddings, run_with_retry, langfuse_config, flush_langfuse
 from langchain_core.tools import tool
 from langchain_core.vectorstores import InMemoryVectorStore
 from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -34,6 +34,8 @@ import newrelic.agent
 
 llm = get_google_llm(temperature=0)
 embeddings = get_embeddings()
+
+_LF_TAGS = ["sample-10", "agentic-rag", "google"]
 
 
 # ===========================================================================
@@ -126,17 +128,17 @@ agent = create_agent(
 # Step 4: Run examples
 # ===========================================================================
 
-def run_query(question: str):
+def run_query(question: str, trace_cfg: dict):
     print(f"\n{'=' * 60}")
     print(f"Question: {question}")
     print("=" * 60)
-    result = agent.invoke({"messages": [("human", question)]})
+    result = agent.invoke({"messages": [("human", question)]}, config=trace_cfg)
     final = result["messages"][-1]
     print(f"\nAnswer: {final.content}")
 
 
-def safe_run(question: str):
-    run_with_retry(lambda: run_query(question))
+def safe_run(question: str, trace_cfg: dict):
+    run_with_retry(lambda: run_query(question, trace_cfg))
 
 
 nr_app = newrelic.agent.register_application(timeout=30)
@@ -144,17 +146,20 @@ nr_app = newrelic.agent.register_application(timeout=30)
 try:
     with newrelic.agent.BackgroundTask(nr_app, name="agentic-rag-google", group="LangChain"):
 
-        # Agent SHOULD use the tool — topic is in the knowledge base
-        safe_run("What is RAG and who introduced it?")
+        trace_cfg = langfuse_config(tags=_LF_TAGS)
 
         # Agent SHOULD use the tool — topic is in the knowledge base
-        safe_run("How does LangGraph differ from regular LangChain chains?")
+        safe_run("What is RAG and who introduced it?", trace_cfg)
+
+        # Agent SHOULD use the tool — topic is in the knowledge base
+        safe_run("How does LangGraph differ from regular LangChain chains?", trace_cfg)
 
         # Agent should answer DIRECTLY — general knowledge, not in docs
-        safe_run("What is the capital of France?")
+        safe_run("What is the capital of France?", trace_cfg)
 
         # Agent SHOULD use the tool — needs to combine info from multiple chunks
-        safe_run("What are the key components of LangChain and how do agents use tools?")
+        safe_run("What are the key components of LangChain and how do agents use tools?", trace_cfg)
 
 finally:
+    flush_langfuse()
     newrelic.agent.shutdown_agent(timeout=10)

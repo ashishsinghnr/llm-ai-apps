@@ -10,7 +10,7 @@ Run with New Relic:
   NEW_RELIC_CONFIG_FILE=newrelic.ini newrelic-admin run-program python 02_chains_lcel_google.py
 """
 
-from config import get_google_llm, invoke_with_retry
+from config import get_google_llm, invoke_with_retry, langfuse_config, flush_langfuse
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser, JsonOutputParser
 
@@ -18,12 +18,16 @@ import newrelic.agent
 
 llm = get_google_llm(temperature=0.7)
 
+_LF_TAGS = ["sample-02", "chains-lcel", "google"]
+
 
 # Register with collector and create a transaction for this script
 app = newrelic.agent.register_application(timeout=30)
 
 try:
     with newrelic.agent.BackgroundTask(app, name="chains-lcel-google", group="LangChain"):
+
+        trace_cfg = langfuse_config(tags=_LF_TAGS)
 
         # -------------------------------------------------------------------
         # Example A: Simple Chain  (prompt | llm | parser)
@@ -42,7 +46,7 @@ try:
         result = invoke_with_retry(chain, {
             "concept": "polymorphism",
             "domain": "object-oriented programming",
-        })
+        }, config=trace_cfg)
         if result:
             print(result)
             print(f"\nType of result: {type(result)}")  # <class 'str'>
@@ -67,7 +71,7 @@ try:
         quiz = invoke_with_retry(json_chain, {
             "difficulty": "beginner",
             "subject": "Python",
-        })
+        }, config=trace_cfg)
 
         if quiz:
             for i, q in enumerate(quiz, 1):
@@ -99,9 +103,10 @@ try:
             | critique_chain
         )
 
-        result = invoke_with_retry(full_chain, {"topic": "a robot learning to paint"})
+        result = invoke_with_retry(full_chain, {"topic": "a robot learning to paint"}, config=trace_cfg)
         if result:
             print(result)
 
 finally:
+    flush_langfuse()
     newrelic.agent.shutdown_agent(timeout=10)

@@ -36,7 +36,7 @@ Run with New Relic:
 
 from typing import TypedDict, Literal
 from pydantic import BaseModel, Field
-from config import get_openai_llm, run_with_retry
+from config import get_openai_llm, run_with_retry, langfuse_config, flush_langfuse
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from langgraph.graph import StateGraph, END, START
@@ -45,6 +45,8 @@ import newrelic.agent
 
 llm = get_openai_llm(temperature=0.7)
 eval_llm = get_openai_llm(temperature=0)  # Evaluator should be deterministic
+
+_LF_TAGS = ["sample-13", "evaluator-optimizer", "openai"]
 
 
 # ===========================================================================
@@ -179,13 +181,15 @@ app_graph = graph.compile()
 # Step 5: Run examples
 # ===========================================================================
 
-def run_example(label: str, context: str):
+def run_example(label: str, context: str, trace_cfg: dict):
     print(f"\n{'=' * 60}")
     print(f"{label}")
     print(f"Context: {context}")
     print("=" * 60)
 
-    result = app_graph.invoke({"context": context, "iteration": 0})
+    # All generator/evaluator iterations show up under one trace via the
+    # graph-level callback — easy to compare draft progressions in Langfuse.
+    result = app_graph.invoke({"context": context, "iteration": 0}, config=trace_cfg)
 
     print(f"\n{'─' * 60}")
     print(f"FINAL EMAIL (after {result['iteration']} iteration(s), grade: {result['grade']}):")
@@ -193,8 +197,8 @@ def run_example(label: str, context: str):
     print(result["draft"])
 
 
-def safe_run(label: str, context: str):
-    run_with_retry(lambda: run_example(label, context))
+def safe_run(label: str, context: str, trace_cfg: dict):
+    run_with_retry(lambda: run_example(label, context, trace_cfg))
 
 
 nr_app = newrelic.agent.register_application(timeout=30)
@@ -202,11 +206,14 @@ nr_app = newrelic.agent.register_application(timeout=30)
 try:
     with newrelic.agent.BackgroundTask(nr_app, name="evaluator-optimizer", group="LangChain"):
 
+        trace_cfg = langfuse_config(tags=_LF_TAGS)
+
         # Example A: Straightforward request — likely passes on first try
         safe_run(
             "Example A: Simple meeting request",
             "Write an email to my manager Sarah asking to reschedule "
             "our 1-on-1 from Tuesday to Thursday due to a client conflict.",
+            trace_cfg,
         )
 
         # Example B: Trickier — casual tone that evaluator should push back on
@@ -215,6 +222,7 @@ try:
             "Write an email to a vendor complaining that their latest "
             "software update broke our integration and we need an urgent fix. "
             "I'm really frustrated but need to keep it professional.",
+            trace_cfg,
         )
 
         # Example C: Complex request — multiple points to cover
@@ -224,7 +232,9 @@ try:
             "launched the new API (2 weeks early), onboarded 3 enterprise clients, "
             "but the mobile app is delayed by 1 month due to a dependency on the "
             "design team. Need budget approval for a contractor to help.",
+            trace_cfg,
         )
 
 finally:
+    flush_langfuse()
     newrelic.agent.shutdown_agent(timeout=10)

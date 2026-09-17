@@ -12,7 +12,7 @@ Run with New Relic:
   NEW_RELIC_CONFIG_FILE=newrelic.ini newrelic-admin run-program python 06_streaming_google.py
 """
 
-from config import get_google_llm, run_with_retry
+from config import get_google_llm, run_with_retry, langfuse_config, flush_langfuse
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 
@@ -20,19 +20,23 @@ import newrelic.agent
 
 llm = get_google_llm(temperature=0.7)
 
+_LF_TAGS = ["sample-06", "streaming", "google"]
+
 
 # ===========================================================================
 # Step 1: Basic streaming — stream directly from the LLM
 # ===========================================================================
 
-def example_basic_stream():
+def example_basic_stream(trace_cfg: dict):
     """Stream tokens directly from the LLM."""
     print("=" * 60)
     print("Example A: Basic LLM streaming (Gemini)")
     print("=" * 60)
 
     print("Response: ", end="", flush=True)
-    for chunk in llm.stream("Explain what streaming is in 2 sentences."):
+    for chunk in llm.stream(
+        "Explain what streaming is in 2 sentences.", config=trace_cfg,
+    ):
         print(chunk.content, end="", flush=True)
     print("\n")
 
@@ -41,7 +45,7 @@ def example_basic_stream():
 # Step 2: Streaming through an LCEL chain
 # ===========================================================================
 
-def example_chain_stream():
+def example_chain_stream(trace_cfg: dict):
     """Stream through a prompt | llm | parser chain."""
     print("=" * 60)
     print("Example B: Streaming through an LCEL chain")
@@ -55,10 +59,10 @@ def example_chain_stream():
     chain = prompt | llm | StrOutputParser()
 
     print("Response: ", end="", flush=True)
-    for token in chain.stream({
-        "topic": "backpropagation",
-        "domain": "neural networks",
-    }):
+    for token in chain.stream(
+        {"topic": "backpropagation", "domain": "neural networks"},
+        config=trace_cfg,
+    ):
         print(token, end="", flush=True)
     print("\n")
 
@@ -67,7 +71,7 @@ def example_chain_stream():
 # Step 3: Collecting streamed output into a final string
 # ===========================================================================
 
-def example_collect_stream():
+def example_collect_stream(trace_cfg: dict):
     """Stream tokens while also collecting the full response."""
     print("=" * 60)
     print("Example C: Stream + collect full response")
@@ -80,7 +84,7 @@ def example_collect_stream():
 
     collected = []
     print("Streaming: ", end="", flush=True)
-    for token in chain.stream({"subject": "Python programming"}):
+    for token in chain.stream({"subject": "Python programming"}, config=trace_cfg):
         print(token, end="", flush=True)
         collected.append(token)
     print()
@@ -94,8 +98,8 @@ def example_collect_stream():
 # Step 4: Run all examples
 # ===========================================================================
 
-def safe_run(fn):
-    run_with_retry(lambda: fn())
+def safe_run(fn, trace_cfg: dict):
+    run_with_retry(lambda: fn(trace_cfg))
 
 
 app = newrelic.agent.register_application(timeout=30)
@@ -103,9 +107,12 @@ app = newrelic.agent.register_application(timeout=30)
 try:
     with newrelic.agent.BackgroundTask(app, name="streaming-google", group="LangChain"):
 
-        safe_run(example_basic_stream)
-        safe_run(example_chain_stream)
-        safe_run(example_collect_stream)
+        trace_cfg = langfuse_config(tags=_LF_TAGS)
+
+        safe_run(example_basic_stream, trace_cfg)
+        safe_run(example_chain_stream, trace_cfg)
+        safe_run(example_collect_stream, trace_cfg)
 
 finally:
+    flush_langfuse()
     newrelic.agent.shutdown_agent(timeout=10)

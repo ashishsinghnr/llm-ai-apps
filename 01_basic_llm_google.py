@@ -10,12 +10,14 @@ Run with New Relic:
   NEW_RELIC_CONFIG_FILE=newrelic.ini newrelic-admin run-program python 01_basic_llm_google.py
 """
 
-from config import get_google_llm, invoke_with_retry
+from config import get_google_llm, invoke_with_retry, langfuse_config, flush_langfuse
 from langchain_core.prompts import ChatPromptTemplate
 
 import newrelic.agent
 
 llm = get_google_llm(temperature=0.7)
+
+_LF_TAGS = ["sample-01", "basic-llm", "google"]
 
 
 # Register with collector and create a transaction for this script
@@ -24,6 +26,8 @@ app = newrelic.agent.register_application(timeout=30)
 try:
     with newrelic.agent.BackgroundTask(app, name="basic-llm-google", group="LangChain"):
 
+        trace_cfg = langfuse_config(tags=_LF_TAGS)
+
         # -------------------------------------------------------------------
         # Example A: Simple direct invocation
         # -------------------------------------------------------------------
@@ -31,7 +35,9 @@ try:
         print("Example A: Direct LLM call (Gemini)")
         print("=" * 60)
 
-        response = invoke_with_retry(llm, "What are the 3 key benefits of using LangChain?")
+        response = invoke_with_retry(
+            llm, "What are the 3 key benefits of using LangChain?", config=trace_cfg,
+        )
         if response:
             print(response.content)
 
@@ -52,7 +58,7 @@ try:
             "question": "What is a decorator and when should I use one?",
         })
 
-        response = invoke_with_retry(llm, messages)
+        response = invoke_with_retry(llm, messages, config=trace_cfg)
         if response:
             print(response.content)
 
@@ -68,9 +74,10 @@ try:
             "question": "Explain overfitting in one paragraph.",
         })
 
-        response = invoke_with_retry(llm, messages)
+        response = invoke_with_retry(llm, messages, config=trace_cfg)
         if response:
             print(response.content)
 
 finally:
+    flush_langfuse()
     newrelic.agent.shutdown_agent(timeout=10)

@@ -13,3 +13,7 @@ crewai==1.15.1
 crewai-tools==1.15.1
 python-dotenv==1.2.2
 pytest==9.1.1
+
+# MCP client support for crewai_tools.MCPServerAdapter (sample 05 — consumes the
+# learn_mcp/ stock-analysis server). crewai-tools[mcp] pulls this in.
+mcpadapt>=0.1

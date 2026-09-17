@@ -28,7 +28,7 @@ Run with New Relic:
 """
 
 from typing import TypedDict, Literal
-from config import get_google_llm, run_with_retry
+from config import get_google_llm, run_with_retry, langfuse_config, flush_langfuse
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from langgraph.graph import StateGraph, END, START
@@ -36,6 +36,8 @@ from langgraph.graph import StateGraph, END, START
 import newrelic.agent
 
 llm = get_google_llm(temperature=0)
+
+_LF_TAGS = ["sample-07", "langgraph-routing", "google"]
 
 
 # ===========================================================================
@@ -165,17 +167,17 @@ app_graph = graph.compile()
 # Step 5: Run examples
 # ===========================================================================
 
-def run_query(query: str):
+def run_query(query: str, trace_cfg: dict):
     print(f"\n{'=' * 60}")
     print(f"Query: {query}")
     print("=" * 60)
-    result = app_graph.invoke({"query": query})
+    result = app_graph.invoke({"query": query}, config=trace_cfg)
     print(f"\nCategory: {result['category']}")
     print(f"Response: {result['response']}")
 
 
-def safe_run(query: str):
-    run_with_retry(lambda: run_query(query))
+def safe_run(query: str, trace_cfg: dict):
+    run_with_retry(lambda: run_query(query, trace_cfg))
 
 
 nr_app = newrelic.agent.register_application(timeout=30)
@@ -183,11 +185,14 @@ nr_app = newrelic.agent.register_application(timeout=30)
 try:
     with newrelic.agent.BackgroundTask(nr_app, name="langgraph-google", group="LangChain"):
 
-        safe_run("My app crashes when I try to upload files larger than 10MB")
+        trace_cfg = langfuse_config(tags=_LF_TAGS)
 
-        safe_run("I was charged twice for my subscription last month")
+        safe_run("My app crashes when I try to upload files larger than 10MB", trace_cfg)
 
-        safe_run("What features does your product offer?")
+        safe_run("I was charged twice for my subscription last month", trace_cfg)
+
+        safe_run("What features does your product offer?", trace_cfg)
 
 finally:
+    flush_langfuse()
     newrelic.agent.shutdown_agent(timeout=10)

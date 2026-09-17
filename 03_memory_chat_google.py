@@ -10,7 +10,7 @@ Run with New Relic:
   NEW_RELIC_CONFIG_FILE=newrelic.ini newrelic-admin run-program python 03_memory_chat_google.py
 """
 
-from config import get_google_llm, invoke_with_retry
+from config import get_google_llm, invoke_with_retry, langfuse_config, flush_langfuse
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.chat_history import InMemoryChatMessageHistory
@@ -18,6 +18,8 @@ from langchain_core.runnables.history import RunnableWithMessageHistory
 import newrelic.agent
 
 llm = get_google_llm(temperature=0.7)
+
+_LF_TAGS = ["sample-03", "memory-chat", "google"]
 
 
 
@@ -64,7 +66,12 @@ try:
         # -------------------------------------------------------------------
         # Step 4: Simulate a multi-turn conversation
         # -------------------------------------------------------------------
-        config = {"configurable": {"session_id": "user-123"}}
+        session_1 = "user-123"
+        config = langfuse_config(
+            session_id=session_1,
+            tags=_LF_TAGS,
+            base={"configurable": {"session_id": session_1}},
+        )
 
         conversation = [
             "Hi! I want to learn about Python lists.",
@@ -88,7 +95,12 @@ try:
         print("New session (user-456) — no memory of previous chat")
         print("=" * 60)
 
-        config2 = {"configurable": {"session_id": "user-456"}}
+        session_2 = "user-456"
+        config2 = langfuse_config(
+            session_id=session_2,
+            tags=_LF_TAGS,
+            base={"configurable": {"session_id": session_2}},
+        )
         response = invoke_with_retry(
             chain_with_history,
             {"input": "What have we talked about so far?"},
@@ -99,4 +111,5 @@ try:
             print(f"AI:  {response}")
 
 finally:
+    flush_langfuse()
     newrelic.agent.shutdown_agent(timeout=10)

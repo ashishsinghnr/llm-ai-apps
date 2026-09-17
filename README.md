@@ -2,6 +2,8 @@
 
 A hands-on, progressive introduction to LangChain and LangGraph — 13 samples that build on each other, each available in both **OpenAI** and **Google Gemini** variants.
 
+> **Also available: a parallel [Pydantic AI](https://pydantic.dev/docs/ai/) track.** The same 13 patterns re-expressed with Pydantic AI 2.0 live in [`pydantic_ai_samples/`](pydantic_ai_samples/) — each sample runs both providers inline so you can compare the frameworks pattern-for-pattern. It uses its own virtualenv (`requirements-pai.txt`); see [pydantic_ai_samples/README.md](pydantic_ai_samples/README.md).
+
 ## Architecture Overview
 
 ```
@@ -135,7 +137,7 @@ START ──▶ classify ──▶ check_action ──┬──▶ execute_actio
 ## Project Structure
 
 ```
-├── config.py                  # Centralized LLM clients, embeddings, retry utilities
+├── config.py                  # LLM clients, embeddings, retry + Langfuse helpers
 ├── 01_basic_llm.py            # ... through 13_evaluator_optimizer.py
 ├── *_google.py                # Google Gemini variants of each sample
 ├── studio_graphs.py           # Clean graph exports for LangGraph Studio
@@ -143,28 +145,85 @@ START ──▶ classify ──▶ check_action ──┬──▶ execute_actio
 ├── requirements.txt           # Python dependencies
 ├── newrelic.ini               # New Relic agent config (gitignored)
 ├── .env                       # API tokens (gitignored)
-└── .claude/skills/            # Claude Code skills for development
+├── .env.example               # Template for required env vars
+└── .claude/skills/            # Claude Code skills (Langfuse, etc.) for AI coding assistants
 ```
 
 ## Key Design Decisions
 
-- **Centralized config** — All LLM setup and retry logic in `config.py`; sample files stay focused on teaching the pattern
+- **Centralized config** — All LLM setup, retry logic, and Langfuse callbacks in `config.py`; sample files stay focused on teaching the pattern
 - **Lazy error loading** — Retry utilities import OpenAI/Google error classes on demand, so you don't need both SDKs installed
+- **Optional Langfuse** — `langfuse_config()` returns the user's `base` config unchanged when keys are missing, so samples run with or without Langfuse credentials
 - **AST-safe eval** — Calculator tools use `ast.parse` + whitelist validation instead of raw `eval()`
 - **Structured tool observations** — Agent tools return `Status`/`Summary`/`Next` fields following the agent-harness-construction pattern
 - **Dual-provider samples** — Every pattern works with both OpenAI and Google Gemini via the NERD_COMPLETION proxy
 
-## New Relic AI Monitoring
+## Observability
 
-All samples are instrumented with **New Relic Python Agent** for AI observability.
+Every sample is instrumented with **two** independent observability backends — pick whichever fits your workflow (or run both):
 
-### What's auto-captured
+| Backend       | What it captures                                      | Strength                                              |
+| ------------- | ----------------------------------------------------- | ----------------------------------------------------- |
+| Langfuse      | Per-trace LLM/tool/retriever spans, tokens, sessions  | Purpose-built LLM tracing, prompt mgmt, dataset evals |
+| New Relic AI  | LLM events as part of full APM/transaction traces     | Co-located with infra/app metrics, alerting, SLOs     |
+
+### Langfuse (LLM-native tracing)
+
+Configured via the LangChain `CallbackHandler` integration — the recommended approach per the [Langfuse docs](https://langfuse.com/integrations/frameworks/langchain). The callback attaches at the top of every invocation in `config={"callbacks": [...]}`, so:
+
+- Model, tokens, and cost are auto-captured from LangChain LLM events
+- Spans nest correctly across LCEL chains, agents, and LangGraph nodes
+- Sample 03 (memory) and 11 (HITL) surface the chat/thread id as a Langfuse `session_id` so multi-turn flows group together in the Sessions view
+- Each sample tags its traces (`sample-NN`, pattern name, `openai`/`google`) for filtering in the Traces view
+
+**Setup:**
+
+1. Get keys from the Langfuse UI → **Settings → API Keys** ([cloud.langfuse.com](https://cloud.langfuse.com) or self-hosted)
+2. Set in `.env` (see `.env.example`):
+   ```bash
+   LANGFUSE_PUBLIC_KEY=pk-lf-...
+   LANGFUSE_SECRET_KEY=sk-lf-...
+   LANGFUSE_BASE_URL=https://cloud.langfuse.com   # or us./jp./hipaa.cloud.langfuse.com / self-hosted
+   ```
+3. Install the new dependency:
+   ```bash
+   pip install -r requirements.txt
+   ```
+4. Run any sample normally — traces post asynchronously and are flushed in the script's `finally` block:
+   ```bash
+   python 04_agent_tools.py
+   ```
+5. View traces at the configured `LANGFUSE_BASE_URL` → **Tracing → Traces / Sessions**
+
+If `LANGFUSE_PUBLIC_KEY`/`LANGFUSE_SECRET_KEY` are not set, the helpers are no-ops — samples still run, just without Langfuse traces.
+
+#### Troubleshooting — `SSLCertVerificationError` on corporate networks
+
+If you see repeated `SSLCertVerificationError: self-signed certificate in certificate chain` from `cloud.langfuse.com`, you're behind a corporate TLS-inspecting proxy (Zscaler, Netskope, etc.). Python's `requests` library uses [certifi](https://pypi.org/project/certifi/)'s bundled trust store and doesn't see your corporate root CA — even though macOS keychain does. The one-line fix:
+
+```bash
+pip install pip-system-certs
+```
+
+This patches `requests` to read from the OS trust store, so the Langfuse OTel exporter can verify the proxy's cert. Alternatively, point at a corporate CA bundle directly:
+
+```bash
+export REQUESTS_CA_BUNDLE=/path/to/corp-ca.pem
+```
+
+#### The Langfuse Agent Skill
+
+The Langfuse [Agent Skill](https://github.com/langfuse/skills/tree/main/skills/langfuse) for AI coding assistants is installed at [.claude/skills/langfuse/](.claude/skills/langfuse/) — Claude Code (and other compatible editors) auto-load it when working on Langfuse-related tasks.
+
+### New Relic AI Monitoring
+
+#### What's auto-captured
 - LLM calls (model, tokens, duration, cost)
 - Chain executions and agent/tool invocations
 - Prompt and response content
 - Distributed traces across sequential chains
 
-### Setup
+#### Setup
 1. Set `NEW_RELIC_LICENSE_KEY` in your `.env` file
 2. Ensure these settings in `newrelic.ini`:
    ```ini
@@ -176,7 +235,7 @@ All samples are instrumented with **New Relic Python Agent** for AI observabilit
    ```bash
    NEW_RELIC_CONFIG_FILE=newrelic.ini newrelic-admin run-program python 01_basic_llm.py
    ```
-4. View results in **New Relic UI -> AI Monitoring**
+4. View results in **New Relic UI → AI Monitoring**
 
 ## LangGraph Studio
 

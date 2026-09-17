@@ -13,13 +13,15 @@ Run with New Relic:
 import ast
 import math
 from datetime import datetime
-from config import get_google_llm, run_with_retry
+from config import get_google_llm, run_with_retry, langfuse_config, flush_langfuse
 from langchain_core.tools import tool
 from langchain.agents import create_agent
 
 import newrelic.agent
 
 llm = get_google_llm(temperature=0)
+
+_LF_TAGS = ["sample-04", "agent-tools", "google"]
 
 
 # ---------------------------------------------------------------------------
@@ -97,12 +99,15 @@ agent = create_agent(
 # ---------------------------------------------------------------------------
 # Step 3: Run the agent with different questions
 # ---------------------------------------------------------------------------
-def run_question(question: str):
+def run_question(question: str, trace_cfg: dict):
     print(f"\n{'=' * 60}")
     print(f"Question: {question}")
     print("=" * 60)
     def _run():
-        result = agent.invoke({"messages": [("human", question)]})
+        result = agent.invoke(
+            {"messages": [("human", question)]},
+            config=trace_cfg,
+        )
         final = result["messages"][-1]
         print(f"\nFinal Answer: {final.content}")
     run_with_retry(_run)
@@ -113,15 +118,19 @@ app = newrelic.agent.register_application(timeout=30)
 try:
     with newrelic.agent.BackgroundTask(app, name="agent-tools-google", group="LangChain"):
 
-        run_question("What is 1547 * 23 + sqrt(625)?")
+        trace_cfg = langfuse_config(tags=_LF_TAGS)
 
-        run_question("What is today's date and time?")
+        run_question("What is 1547 * 23 + sqrt(625)?", trace_cfg)
+
+        run_question("What is today's date and time?", trace_cfg)
 
         run_question(
             "Analyze this text: 'LangChain agents are powerful. "
             "They can use tools dynamically!' "
-            "Then calculate the word count times 100."
+            "Then calculate the word count times 100.",
+            trace_cfg,
         )
 
 finally:
+    flush_langfuse()
     newrelic.agent.shutdown_agent(timeout=10)

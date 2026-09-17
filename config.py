@@ -8,6 +8,7 @@ duplicating the setup code.
 Usage:
     from config import get_openai_llm, get_google_llm, get_embeddings
     from config import invoke_with_retry, run_with_retry
+    from config import langfuse_config, flush_langfuse
 
     llm = get_openai_llm()               # GPT-5 via proxy
     llm = get_google_llm(temperature=0)   # Gemini via proxy
@@ -18,6 +19,11 @@ Usage:
 
     # Retry wrapper for any callable (replaces per-file safe_run)
     run_with_retry(lambda: my_function(arg1, arg2))
+
+    # Langfuse tracing — pass the returned dict to any invoke/stream call
+    cfg = langfuse_config(tags=["sample-01", "openai"])
+    chain.invoke(input_data, config=cfg)
+    flush_langfuse()                      # flush before script exit
 """
 
 import os
@@ -149,3 +155,112 @@ def run_with_retry(fn, max_retries: int = 3):
             print(f"\n  [{type(e).__name__} — waiting {wait}s before retry {attempt + 1}/{max_retries}]")
             time.sleep(wait)
     print("  [Max retries reached, skipping]")
+
+
+# ── Langfuse tracing ──────────────────────────────────────────────────
+# Optional — if Langfuse env vars or the SDK are missing, the helpers are
+# no-ops so samples still run without observability.
+
+_LANGFUSE_HANDLER = None      # Cached CallbackHandler
+_LANGFUSE_INITIALIZED = False  # Tracks first-call init outcome
+
+LANGFUSE_PUBLIC_KEY = os.environ.get("LANGFUSE_PUBLIC_KEY")
+LANGFUSE_SECRET_KEY = os.environ.get("LANGFUSE_SECRET_KEY")
+# Support both the current (LANGFUSE_BASE_URL) and legacy (LANGFUSE_HOST)
+# variable names for the Langfuse base URL.
+LANGFUSE_BASE_URL = (
+    os.environ.get("LANGFUSE_BASE_URL")
+    or os.environ.get("LANGFUSE_HOST")
+    or "https://cloud.langfuse.com"
+)
+
+
+def _get_langfuse_handler():
+    """Return a cached Langfuse CallbackHandler, or None if unavailable.
+
+    The handler is built once on first call.  We swallow ImportError /
+    auth failures so a missing package or unset keys never breaks a sample.
+    """
+    global _LANGFUSE_HANDLER, _LANGFUSE_INITIALIZED
+    if _LANGFUSE_INITIALIZED:
+        return _LANGFUSE_HANDLER
+    _LANGFUSE_INITIALIZED = True
+
+    if not (LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY):
+        return None
+
+    try:
+        # Import after load_dotenv() has already run at module import time
+        # so the SDK picks up env vars correctly.
+        from langfuse import Langfuse
+        from langfuse.langchain import CallbackHandler
+
+        Langfuse(
+            public_key=LANGFUSE_PUBLIC_KEY,
+            secret_key=LANGFUSE_SECRET_KEY,
+            base_url=LANGFUSE_BASE_URL,
+        )
+        _LANGFUSE_HANDLER = CallbackHandler()
+    except Exception as e:  # noqa: BLE001
+        print(f"  [Langfuse disabled — init failed: {type(e).__name__}: {e}]")
+        _LANGFUSE_HANDLER = None
+    return _LANGFUSE_HANDLER
+
+
+def langfuse_config(
+    *,
+    session_id: str | None = None,
+    user_id: str | None = None,
+    tags: list[str] | tuple[str, ...] | None = None,
+    base: dict | None = None,
+) -> dict:
+    """Build a LangChain `config` dict that wires Langfuse tracing.
+
+    - Adds the Langfuse `CallbackHandler` to `callbacks`.
+    - Promotes `session_id`, `user_id`, and `tags` onto the trace via
+      Langfuse-recognized metadata keys.
+    - `base` lets callers extend an existing config (e.g. one that already
+      carries `configurable.session_id` for memory chains).
+
+    Returns the original `base` (unchanged) when Langfuse is not configured,
+    so call sites work whether tracing is enabled or not.
+    """
+    handler = _get_langfuse_handler()
+    config: dict = dict(base) if base else {}
+
+    if handler is None:
+        return config
+
+    callbacks = list(config.get("callbacks", []))
+    callbacks.append(handler)
+    config["callbacks"] = callbacks
+
+    metadata = dict(config.get("metadata", {}))
+    if session_id:
+        metadata["langfuse_session_id"] = session_id
+    if user_id:
+        metadata["langfuse_user_id"] = user_id
+    if tags:
+        metadata["langfuse_tags"] = list(tags)
+    if metadata:
+        config["metadata"] = metadata
+
+    return config
+
+
+def flush_langfuse() -> None:
+    """Flush any buffered Langfuse traces. Call before script exit.
+
+    Langfuse batches spans asynchronously — without an explicit flush, traces
+    from short-lived scripts may be lost when the process exits.
+    """
+    # Skip when init never produced a handler (missing creds, missing SDK,
+    # or auth failure) — there's nothing to flush.
+    if _LANGFUSE_HANDLER is None:
+        return
+    try:
+        from langfuse import get_client
+
+        get_client().flush()
+    except Exception as e:  # noqa: BLE001
+        print(f"  [Langfuse flush failed: {type(e).__name__}: {e}]")

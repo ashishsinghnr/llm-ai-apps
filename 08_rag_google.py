@@ -20,7 +20,7 @@ Run with New Relic:
   NEW_RELIC_CONFIG_FILE=newrelic.ini newrelic-admin run-program python 08_rag_google.py
 """
 
-from config import get_google_llm, get_embeddings, run_with_retry
+from config import get_google_llm, get_embeddings, run_with_retry, langfuse_config, flush_langfuse
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.vectorstores import InMemoryVectorStore
@@ -30,6 +30,8 @@ import newrelic.agent
 
 llm = get_google_llm(temperature=0)
 embeddings = get_embeddings()
+
+_LF_TAGS = ["sample-08", "rag", "google"]
 
 
 # ===========================================================================
@@ -108,10 +110,10 @@ rag_prompt = ChatPromptTemplate.from_messages([
 retriever = vector_store.as_retriever(search_kwargs={"k": 3})
 
 
-def rag_chain(question: str) -> str:
+def rag_chain(question: str, trace_cfg: dict) -> str:
     """Run the full RAG pipeline: retrieve → format → generate."""
-    # Retrieve relevant chunks
-    docs = retriever.invoke(question)
+    # Retrieve relevant chunks (traced as a retriever observation)
+    docs = retriever.invoke(question, config=trace_cfg)
 
     # Format context from retrieved documents
     context = "\n\n".join(doc.page_content for doc in docs)
@@ -124,23 +126,23 @@ def rag_chain(question: str) -> str:
 
     # Generate answer with Gemini
     chain = rag_prompt | llm | StrOutputParser()
-    return chain.invoke({"context": context, "question": question})
+    return chain.invoke({"context": context, "question": question}, config=trace_cfg)
 
 
 # ===========================================================================
 # Step 5: Run example queries
 # ===========================================================================
 
-def run_query(question: str):
+def run_query(question: str, trace_cfg: dict):
     print(f"\n{'=' * 60}")
     print(f"Question: {question}")
     print("=" * 60)
-    answer = rag_chain(question)
+    answer = rag_chain(question, trace_cfg)
     print(f"\nAnswer: {answer}")
 
 
-def safe_run(question: str):
-    run_with_retry(lambda: run_query(question))
+def safe_run(question: str, trace_cfg: dict):
+    run_with_retry(lambda: run_query(question, trace_cfg))
 
 
 nr_app = newrelic.agent.register_application(timeout=30)
@@ -148,14 +150,17 @@ nr_app = newrelic.agent.register_application(timeout=30)
 try:
     with newrelic.agent.BackgroundTask(nr_app, name="rag-google", group="LangChain"):
 
-        safe_run("What is RAG and why does it reduce hallucinations?")
+        trace_cfg = langfuse_config(tags=_LF_TAGS)
 
-        safe_run("How do agents decide which tools to use?")
+        safe_run("What is RAG and why does it reduce hallucinations?", trace_cfg)
 
-        safe_run("What is the difference between LangChain and LangGraph?")
+        safe_run("How do agents decide which tools to use?", trace_cfg)
+
+        safe_run("What is the difference between LangChain and LangGraph?", trace_cfg)
 
         # This question is NOT in our documents — tests the guardrail
-        safe_run("What is the capital of France?")
+        safe_run("What is the capital of France?", trace_cfg)
 
 finally:
+    flush_langfuse()
     newrelic.agent.shutdown_agent(timeout=10)
