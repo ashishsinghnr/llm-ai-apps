@@ -100,7 +100,7 @@ explicitly, not papering over.
 ```text
 4_llamaindex/
 ├── README.md               # track overview + what differs from 1_langchain
-├── config.py               # loads root .env, configures Settings, Langfuse hook
+├── config.py               # loads root .env, sets Settings, OTLP tracing
 ├── 01_quickstart.py        # VectorStoreIndex in ~5 lines vs 90 in 1_langchain
 ├── 02_ingest_real_docs.py  # SimpleDirectoryReader over ../guides/
 ├── 03_chunking.py          # markdown vs sentence-window vs semantic splitting
@@ -178,8 +178,16 @@ search. Direct counterpart to `1_langchain/10_agentic_rag.py` and
   `1_langchain/config.py`.
 - **Requirements:** four `llama-index-*` pins appended to
   `setup/requirements.txt` (shared venv), with a comment naming the track.
-- **Langfuse:** LlamaIndex has a native callback handler, so tracing stays
-  consistent with the other tracks.
+- **Observability:** traces go to **both Langfuse and New Relic** over OTLP,
+  following `3_pydantic_ai/config.py` rather than `1_langchain/`'s `newrelic`
+  agent. LlamaIndex has no native New Relic integration, and the `newrelic`
+  agent has no LlamaIndex instrumentation — it would produce transaction traces
+  with no LLM or retrieval detail. The OpenInference instrumentor emits OTel
+  spans; one BatchSpanProcessor per backend ships the same spans to each.
+  New Relic's OTLP host is derived from `NEW_RELIC_HOST` (the agent collector
+  hostname is *not* the OTLP ingest host), overridable via
+  `NEW_RELIC_OTLP_ENDPOINT`. `config.check_observability()` sends one real span
+  per backend to verify. Verified live: both returned `✓ OK`.
 - **Docs:** new row in the README track table; `setup/README.md` gains a note
   that this track shares `venv`, plus the coupling risk; `guides/README.md`
   lists this spec.

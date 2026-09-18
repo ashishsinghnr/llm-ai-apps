@@ -187,6 +187,20 @@ export REQUESTS_CA_BUNDLE=/path/to/corp-ca.pem
 
 ### New Relic AI Monitoring
 
+Every track reports to New Relic, by one of two routes:
+
+| Track | Route |
+| ----- | ----- |
+| [`1_langchain/`](1_langchain/) | the `newrelic` Python agent (`newrelic-admin run-program`), which instruments LangChain natively |
+| [`3_pydantic_ai/`](3_pydantic_ai/), [`4_llamaindex/`](4_llamaindex/) | OTLP export — New Relic ingests OpenTelemetry spans directly, no agent needed |
+
+The OTLP route exists because the `newrelic` agent has no Pydantic AI or
+LlamaIndex instrumentation: it would report transaction traces with no LLM or
+retrieval detail inside them. Those tracks emit OpenTelemetry spans and ship the
+same spans to Langfuse and New Relic in parallel. Note the OTLP ingest host
+differs from the agent collector host — see
+[`4_llamaindex/README.md`](4_llamaindex/README.md#observability).
+
 Auto-captures LLM calls (model, tokens, duration, cost), chain executions, agent/tool invocations, prompt/response content, and distributed traces.
 
 1. Set `NEW_RELIC_LICENSE_KEY` in `.env`

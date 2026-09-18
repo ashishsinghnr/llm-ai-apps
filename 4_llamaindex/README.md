@@ -51,6 +51,39 @@ side by side, which is why this track is OpenAI-only where
 **It indexes real files.** Samples 02-06 read `../guides/`, so the answers are
 about this actual repository. Change a doc and the answers change.
 
+## Observability
+
+Traces go to **Langfuse and New Relic**, both over OTLP, like
+[`3_pydantic_ai/`](../3_pydantic_ai/) — not via the `newrelic` Python agent that
+[`1_langchain/`](../1_langchain/) uses. Two reasons:
+
+- LlamaIndex has no native New Relic integration
+- the `newrelic` agent has no LlamaIndex instrumentation, so it would report
+  transaction traces with no LLM or retrieval detail inside them
+
+Instead the OpenInference instrumentor emits OpenTelemetry spans and one
+exporter per backend ships the same spans to each. New Relic ingests OTLP
+natively. Each backend is skipped when its credentials are missing, so samples
+run untraced without complaint.
+
+The New Relic OTLP host is derived from `NEW_RELIC_HOST` — note that the agent
+collector hostname is *not* the OTLP ingest host:
+
+| `NEW_RELIC_HOST` | OTLP endpoint used |
+| ---------------- | ------------------ |
+| `staging-collector.*` | `https://staging-otlp.nr-data.net/v1/traces` |
+| EU region | `https://otlp.eu01.nr-data.net/v1/traces` |
+| anything else (US prod) | `https://otlp.nr-data.net/v1/traces` |
+
+Override with `NEW_RELIC_OTLP_ENDPOINT`. To confirm data is really landing:
+
+```bash
+python -c "import config; config.setup(); config.check_observability()"
+```
+
+It sends one real span to each backend and prints what accepted it — the live
+sample runs deliberately silence per-batch export errors to keep output clean.
+
 ## The chunking sample, in one table
 
 Sample 03's output over the same 20 markdown files:

@@ -20,6 +20,19 @@ is idiomatic LlamaIndex, and worth noticing: it means you cannot easily run two
 differently-configured models side by side the way ``run_both_providers`` does
 in the Pydantic AI track.  This track is OpenAI-only for that reason.
 
+Observability
+-------------
+Traces go to Langfuse **and** New Relic, both over OTLP. LlamaIndex has no
+native New Relic integration and the `newrelic` agent has no LlamaIndex
+instrumentation, so this track uses the OpenTelemetry route that
+``3_pydantic_ai/config.py`` established: OpenInference emits the spans, and one
+exporter per backend ships the same spans to each. Either backend is skipped
+when its credentials are absent.
+
+    python -c "import config; config.setup(); config.check_observability()"
+
+confirms what is actually accepting data.
+
 Usage:
     from config import setup, GUIDES_DIR, flush_observability
 
@@ -28,6 +41,7 @@ Usage:
     flush_observability()         # flush traces before exit
 """
 
+import base64
 import os
 import warnings
 
@@ -51,6 +65,14 @@ GUIDES_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "gui
 # Generated-artifact filenames to skip when ingesting guides/ — a merged copy of
 # other files would double-count every chunk in it.
 SKIP_FILES = ("_merged.md",)
+
+# ── Observability endpoints ───────────────────────────────────────────
+LANGFUSE_PUBLIC_KEY = os.environ.get("LANGFUSE_PUBLIC_KEY")
+LANGFUSE_SECRET_KEY = os.environ.get("LANGFUSE_SECRET_KEY")
+LANGFUSE_BASE_URL = os.environ.get("LANGFUSE_BASE_URL", "https://cloud.langfuse.com")
+
+NEW_RELIC_LICENSE_KEY = os.environ.get("NEW_RELIC_LICENSE_KEY")
+NEW_RELIC_HOST = os.environ.get("NEW_RELIC_HOST", "")
 
 _TRACING_READY = False
 
@@ -96,49 +118,132 @@ def setup(*, quiet: bool = False) -> None:
         print(f"  Settings.embed_model = {EMBED_MODEL}")
 
 
-# ── Observability (Langfuse via OpenTelemetry) ────────────────────────
+# ── Observability (Langfuse + New Relic, both over OTLP) ──────────────
+#
+# LlamaIndex has no native New Relic integration, and the `newrelic` Python
+# agent (which 1_langchain/ uses) has no LlamaIndex instrumentation — it would
+# give transaction traces with no LLM or retrieval detail inside them.
+#
+# So this track takes the same route as 3_pydantic_ai/: the OpenInference
+# instrumentor emits OpenTelemetry spans, and one BatchSpanProcessor per
+# backend ships the SAME spans to both places. New Relic ingests OTLP natively.
+
+def _default_nr_otlp_endpoint() -> str:
+    """Pick New Relic's OTLP trace endpoint from NEW_RELIC_HOST.
+
+    NOTE: ``NEW_RELIC_HOST`` (e.g. ``staging-collector.newrelic.com``) is the
+    *agent* collector, which is NOT the OTLP ingest host. The mapping:
+      • staging → https://staging-otlp.nr-data.net/v1/traces
+      • EU      → https://otlp.eu01.nr-data.net/v1/traces
+      • US prod → https://otlp.nr-data.net/v1/traces
+    """
+    host = NEW_RELIC_HOST.lower()
+    if host.startswith("staging"):
+        return "https://staging-otlp.nr-data.net/v1/traces"
+    if host.startswith("collector.eu") or (NEW_RELIC_LICENSE_KEY or "").startswith("eu"):
+        return "https://otlp.eu01.nr-data.net/v1/traces"
+    return "https://otlp.nr-data.net/v1/traces"
+
+
+NEW_RELIC_OTLP_ENDPOINT = (
+    os.environ.get("NEW_RELIC_OTLP_ENDPOINT") or _default_nr_otlp_endpoint()
+)
+
+
+def _otlp_backends() -> list[tuple[str, str, dict[str, str]]]:
+    """(name, endpoint, headers) for each backend whose credentials are present."""
+    backends: list[tuple[str, str, dict[str, str]]] = []
+
+    # Langfuse — OTLP/HTTP with Basic auth (public:secret, base64).
+    if LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY:
+        token = base64.b64encode(
+            f"{LANGFUSE_PUBLIC_KEY}:{LANGFUSE_SECRET_KEY}".encode()
+        ).decode()
+        backends.append((
+            "Langfuse",
+            LANGFUSE_BASE_URL.rstrip("/") + "/api/public/otel/v1/traces",
+            {"Authorization": f"Basic {token}"},
+        ))
+
+    # New Relic — OTLP/HTTP with the license key in an api-key header.
+    if NEW_RELIC_LICENSE_KEY:
+        backends.append((
+            "New Relic",
+            NEW_RELIC_OTLP_ENDPOINT,
+            {"api-key": NEW_RELIC_LICENSE_KEY},
+        ))
+
+    return backends
+
 
 def _setup_observability(*, quiet: bool = False) -> None:
-    """Attach the OpenInference LlamaIndex instrumentor, if Langfuse is set up.
+    """Instrument LlamaIndex and export its spans to every configured backend.
 
-    Langfuse 4.x is OpenTelemetry-based: rather than a LlamaIndex-specific
-    callback, it consumes OTel spans emitted by the OpenInference instrumentor.
-    Missing keys or a missing package is a no-op — samples still run, just
-    without traces.
+    Missing credentials or a missing package is a no-op — samples still run,
+    just untraced.
     """
     global _TRACING_READY
     if _TRACING_READY:
         return
 
-    if not (os.environ.get("LANGFUSE_PUBLIC_KEY") and os.environ.get("LANGFUSE_SECRET_KEY")):
+    backends = _otlp_backends()
+    if not backends:
         return
 
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            from langfuse import get_client
+            from opentelemetry import trace
+            from opentelemetry.exporter.otlp.proto.http.trace_exporter import (
+                OTLPSpanExporter,
+            )
+            from opentelemetry.sdk.resources import Resource
+            from opentelemetry.sdk.trace import TracerProvider
+            from opentelemetry.sdk.trace.export import BatchSpanProcessor
             from openinference.instrumentation.llama_index import LlamaIndexInstrumentor
 
-            client = get_client()
-            if not client.auth_check():
-                if not quiet:
-                    print("  Langfuse: credentials rejected — tracing disabled")
+            # service.name is what New Relic groups the entity by.
+            provider = TracerProvider(
+                resource=Resource.create({
+                    "service.name": os.environ.get(
+                        "NEW_RELIC_APP_NAME", "llamaindex-samples"
+                    ),
+                })
+            )
+
+            attached = []
+            for name, endpoint, headers in backends:
+                try:
+                    provider.add_span_processor(
+                        BatchSpanProcessor(
+                            OTLPSpanExporter(endpoint=endpoint, headers=headers)
+                        )
+                    )
+                    attached.append(name)
+                except Exception as exc:  # noqa: BLE001
+                    if not quiet:
+                        print(f"  {name}: exporter init failed ({type(exc).__name__})")
+
+            if not attached:
                 return
 
-            LlamaIndexInstrumentor().instrument()
+            trace.set_tracer_provider(provider)
+            LlamaIndexInstrumentor().instrument(tracer_provider=provider)
+
             _TRACING_READY = True
             if not quiet:
-                print("  Langfuse: tracing enabled")
-    except ImportError:
-        # openinference-instrumentation-llama-index not installed
-        return
+                print(f"  tracing → {', '.join(attached)}")
+    except ImportError as exc:
+        # openinference-instrumentation-llama-index or the OTel SDK is missing
+        if not quiet:
+            print(f"  tracing disabled (missing package: {exc.name})")
     except Exception as exc:  # noqa: BLE001 - tracing must never break a sample
         if not quiet:
-            print(f"  Langfuse: setup failed ({type(exc).__name__}) — continuing untraced")
+            print(f"  tracing setup failed ({type(exc).__name__}) — continuing untraced")
 
 
 def flush_observability() -> None:
-    """Flush buffered Langfuse spans. Call before script exit.
+    """Flush buffered spans to every backend. Call before script exit.
 
     Spans are batched asynchronously, so a short-lived script can exit before
     they are sent.
@@ -146,11 +251,49 @@ def flush_observability() -> None:
     if not _TRACING_READY:
         return
     try:
-        from langfuse import get_client
+        from opentelemetry import trace
 
-        get_client().flush()
+        provider = trace.get_tracer_provider()
+        if hasattr(provider, "force_flush"):
+            provider.force_flush()
     except Exception:  # noqa: BLE001 - never fail a sample on flush
         pass
+
+
+def check_observability(timeout: int = 15) -> dict[str, bool]:
+    """Send one real span to each backend and report what actually accepted it.
+
+    The live sample runs silence per-batch export errors to keep output clean,
+    so use this when you need to confirm data is really landing.
+
+        python -c "import config; config.setup(); config.check_observability()"
+    """
+    from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor, SpanExportResult
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
+        InMemorySpanExporter,
+    )
+
+    memory = InMemorySpanExporter()
+    probe = TracerProvider()
+    probe.add_span_processor(SimpleSpanProcessor(memory))
+    with probe.get_tracer("observability-check").start_as_current_span(
+        "observability-check"
+    ) as span:
+        span.set_attribute("purpose", "connectivity-check")
+    captured = memory.get_finished_spans()
+
+    results: dict[str, bool] = {}
+    for name, endpoint, headers in _otlp_backends():
+        try:
+            exporter = OTLPSpanExporter(endpoint=endpoint, headers=headers, timeout=timeout)
+            ok = exporter.export(captured) == SpanExportResult.SUCCESS
+        except Exception:  # noqa: BLE001
+            ok = False
+        results[name] = ok
+        print(f"  [check] {name:10} {endpoint}  ->  {'✓ OK' if ok else '✗ FAILED'}")
+    return results
 
 
 # ── Shared helpers ────────────────────────────────────────────────────
