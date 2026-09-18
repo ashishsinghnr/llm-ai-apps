@@ -16,7 +16,7 @@
        │                      │                            │
        └──────────────────────┼────────────────────────────┘
                               │
-            NERD_COMPLETION Proxy (staging-service.nr-ops.net)
+        OpenAI-compatible Proxy (NERD_COMPLETION_BASE_URL)
             ┌─────────────────┴──────────────────┐
             │  OpenAI API    │   Google Gemini    │
             │  (GPT-5)       │  (gemini-2.5-flash)│
