@@ -15,3 +15,6 @@ learn_mcp/data/
 
 # Machine-specific Claude Code permission allowlist (absolute paths)
 .claude/settings.json
+
+# LlamaIndex generated index artifacts (rebuildable via 04_persist.py)
+4_llamaindex/storage/

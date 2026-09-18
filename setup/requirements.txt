@@ -8,3 +8,23 @@ langgraph==1.0.8
 python-dotenv==1.2.1
 newrelic==11.5.0
 langfuse>=4.0,<5.0
+
+# ── 4_llamaindex/ track ───────────────────────────────────────────────
+# Shares this venv: these resolve as purely additive against the LangChain
+# pins above (openai, pydantic, httpx and langchain-core are untouched).
+llama-index-core==0.14.24
+llama-index-llms-openai==0.8.1
+llama-index-embeddings-openai==0.7.0
+llama-index-readers-file==0.7.0
+
+# DO NOT unpin. On llama-index-workflows 2.24.0, running a FunctionAgent
+# (4_llamaindex/06_agentic_rag.py) raises
+#   TypeError: unhashable type: 'FunctionAgent'
+# from the workflows serializer cache, which keys a WeakKeyDictionary on the
+# agent — but FunctionAgent is a Pydantic model with eq=True, so unhashable.
+# 2.19.1 is the newest release where sample 06 runs.
+llama-index-workflows==2.19.1
+
+# Langfuse 4.x is OpenTelemetry-based, so LlamaIndex tracing arrives via the
+# OpenInference instrumentor rather than a native callback handler.
+openinference-instrumentation-llama-index==4.5.2

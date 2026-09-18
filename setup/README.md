@@ -6,11 +6,27 @@ track gets its own environment.
 
 | Venv          | Requirements                | Serves |
 | ------------- | --------------------------- | ------ |
-| `venv`        | `requirements.txt`          | [`1_langchain/`](../1_langchain/), [`learn_mcp/`](../learn_mcp/), [`learn_ahp/`](../learn_ahp/) |
+| `venv`        | `requirements.txt`          | [`1_langchain/`](../1_langchain/), [`4_llamaindex/`](../4_llamaindex/), [`learn_mcp/`](../learn_mcp/), [`learn_ahp/`](../learn_ahp/) |
 | `venv-crewai` | `requirements-crewai.txt`   | [`2_crewai/`](../2_crewai/) |
 | `venv-pai`    | `requirements-pai.txt`      | [`3_pydantic_ai/`](../3_pydantic_ai/) |
 
 All three live at the repo root and are gitignored.
+
+## Why `4_llamaindex/` shares `venv`
+
+`2_crewai/` and `3_pydantic_ai/` need isolation because they pin conflicting
+versions of shared dependencies. LlamaIndex does not: installing it alongside
+the LangChain pins was verified purely additive — `openai`, `pydantic`, `httpx`
+and `langchain-core` all keep the versions LangChain wants.
+
+**The risk this accepts:** a future `llama-index` bump could pull `openai` or
+`pydantic` somewhere LangChain dislikes, breaking *two* tracks at once instead
+of one. If that happens, split it out into `venv-llama` with its own
+requirements file rather than downgrading either track.
+
+One pin in `requirements.txt` is load-bearing:
+`llama-index-workflows==2.19.1`. On 2.24.0, `4_llamaindex/06_agentic_rag.py`
+raises `TypeError: unhashable type: 'FunctionAgent'`. Don't unpin it.
 
 ## Install
 

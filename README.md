@@ -15,6 +15,7 @@ Gemini) and is instrumented for **Langfuse** and **New Relic AI Monitoring**.
 | [`1_langchain/`](1_langchain/) | **Start here.** 13 patterns × 2 providers — LangChain + LangGraph | `venv` |
 | [`2_crewai/`](2_crewai/) | Role-based crews, MCP tool use, cost-aware routing | `venv-crewai` |
 | [`3_pydantic_ai/`](3_pydantic_ai/) | The same 13 patterns, type-safe, both providers inline | `venv-pai` |
+| [`4_llamaindex/`](4_llamaindex/) | Ingestion & retrieval in depth — real files, chunking strategy, persistence | `venv` |
 | [`learn_mcp/`](learn_mcp/) | A real MCP server: stock quotes, indicators, forecasts | `venv` |
 | [`learn_ahp/`](learn_ahp/) | Analytic Hierarchy Process over an agent message bus | `venv` |
 
@@ -123,6 +124,7 @@ START ──▶ classify ──▶ check_action ──┬──▶ execute_actio
 │   └── langgraph.json         #   LangGraph Studio config
 ├── 2_crewai/                  # CrewAI track (own config.py + tests/)
 ├── 3_pydantic_ai/             # Pydantic AI track (own config.py)
+├── 4_llamaindex/              # ingestion + retrieval deep dive (shares venv)
 ├── learn_mcp/                 # MCP server package (+ tests/)
 ├── learn_ahp/                 # AHP decision package
 ├── guides/                    # architecture, blog posts, design specs

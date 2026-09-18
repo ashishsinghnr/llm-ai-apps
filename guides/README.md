@@ -45,6 +45,7 @@ implementation plans.
 | `2026-08-11-loop-engineering-harness-design.md` | loop engineering harness |
 | `2026-08-17-repo-restructure-design.md` | **superseded** — first restructure design |
 | `2026-09-18-repo-restructure-design.md` | the restructure as executed |
+| `2026-09-18-llamaindex-track-design.md` | the LlamaIndex ingestion track |
 
 ## Path convention
 
